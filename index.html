@@ -108,9 +108,6 @@ details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
 .note{font-size:.82rem;color:var(--muted);margin:0}
 .empty{text-align:center;color:var(--muted);padding:18px}
-/* Comparar con mi lista */
-.cmp-out{display:flex;flex-direction:column;gap:10px;margin-top:12px}
-.cmp-out .grp b{display:block;font-size:.8rem;margin-bottom:4px}
 @media (max-width:520px){
   form.add{grid-template-columns:1fr 1fr}
   .pz .row{grid-template-columns:1fr}
@@ -216,15 +213,6 @@ ul.list.uno{grid-template-columns:minmax(0,360px);justify-content:center}
       <button class="primary full" type="submit">Añadir</button>
     </form>
     <p class="err" id="err" role="alert"></p>
-  </section>
-
-  <section class="panel hf">
-    <details id="cmp">
-      <summary>Comprobar que están todos mis números</summary>
-      <p class="note" style="margin:8px 0">Pega todos los números que deberías tener (separados por comas, espacios o saltos de línea) y te digo si están todos añadidos.</p>
-      <textarea id="cmpIn" rows="4" placeholder="12345, 23456, 34567…"></textarea>
-      <div id="cmpOut" class="cmp-out" aria-live="polite"></div>
-    </details>
   </section>
 
   <ul class="list" id="list"></ul>
@@ -400,40 +388,6 @@ const Loteria = (() => {
 
   function parseList(s) { return (String(s).match(/\d{1,5}/g) || []).map(Loteria.pad); }
 
-  // Comparar la cartera con una lista pegada
-  function renderCmp() {
-    const out = $('cmpOut');
-    out.innerHTML = '';
-    const toks = $('cmpIn').value.match(/\d+/g) || [];
-    if (!toks.length) return;
-    const seen = new Set(), dup = new Set(), invalid = [];
-    toks.forEach(x => {
-      if (x.length === 5) { if (seen.has(x)) dup.add(x); seen.add(x); }
-      else if (x.length === 4 || x.length > 5) invalid.push(x);   // las cifras de 1 a 3 se toman por euros y se ignoran
-    });
-    const mine = new Set(tickets.map(t => t.n));
-    const falta = [...seen].filter(x => !mine.has(x));
-    const sobra = [...mine].filter(x => !seen.has(x));
-    const top = document.createElement('p');
-    top.className = 'note';
-    if (!seen.size) top.innerHTML = '<span class="pill">Sin números válidos</span> No veo ningún número de 5 cifras en lo que has pegado.';
-    else if (!falta.length && !sobra.length) top.innerHTML = '<span class="pill win">Están todos</span> Tus ' + seen.size + ' números de la lista coinciden con los que has añadido.';
-    else top.innerHTML = '<span class="pill">Revisa la lista</span> ' + (seen.size - falta.length) + ' de ' + seen.size + ' números de tu lista están añadidos.';
-    out.appendChild(top);
-    const grp = (title, arr, cls) => {
-      if (!arr.length) return;
-      const g = document.createElement('div'); g.className = 'grp';
-      const b = document.createElement('b'); b.textContent = title;
-      const n = document.createElement('div'); n.className = 'nums';
-      arr.forEach(x => { const s = document.createElement('span'); s.textContent = x; if (cls) s.className = cls; n.appendChild(s); });
-      g.append(b, n); out.appendChild(g);
-    };
-    grp('Faltan por añadir (' + falta.length + ')', falta, 'bad');
-    grp('Añadidos, pero no están en tu lista (' + sobra.length + ')', sobra, 'bad');
-    grp('Repetidos en tu lista pegada', [...dup], '');
-    grp('Sin 5 cifras (revísalos)', invalid, 'bad');
-  }
-
   function render() {
     const filtrando = filtro.length > 0;
     document.body.classList.toggle('filtrando', filtrando);
@@ -512,7 +466,6 @@ const Loteria = (() => {
     $('cProfit').className = R && net - played > 0 ? 'main' : '';
     $('status').innerHTML = statusText();
     renderPrizes();
-    renderCmp();
   }
 
   function statusText() {
@@ -644,7 +597,6 @@ const Loteria = (() => {
   $('check').addEventListener('click', autoCheck);
   $('fil').addEventListener('input', ev => { filtro = parseFiltro(ev.target.value); render(); });
   $('filClear').addEventListener('click', () => { $('fil').value = ''; filtro = []; render(); $('fil').focus(); });
-  $('cmpIn').addEventListener('input', renderCmp);
   $('applyManual').addEventListener('click', () => {
     const g = parseList($('mG').value)[0];
     if (!g) { msg = 'Falta el número del Gordo.'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
