@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mis décimos de Navidad</title>
-<meta name="claude:search" content="Comprobador de Lotería de Navidad. Se apuntan los números jugados y los euros de cada uno, y la página calcula el premio de cada número (Gordo, aproximaciones, centenas, terminaciones, reintegro, pedrea) con el resultado del sorteo del 22 de diciembre. Muestra lo jugado, lo ganado, lo que se cobra tras Hacienda y la ganancia. Cada número aparece escrito sobre la imagen de un décimo, en las cinco linternas.">
+<meta name="claude:search" content="Comprobador de Lotería de Navidad. Se apuntan los números jugados y los euros de cada uno, y la página calcula el premio de cada número (Gordo, aproximaciones, centenas, terminaciones, reintegro, pedrea) con el resultado del sorteo del 22 de diciembre. Permite buscar un número y comparar la cartera con una lista pegada. Muestra lo jugado, lo ganado, lo que se cobra tras Hacienda y la ganancia. Cada número aparece escrito sobre la imagen de un décimo, en las cinco linternas.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
@@ -102,11 +102,15 @@ li.t.won{border-color:var(--win);box-shadow:0 0 0 1px var(--win)}
 .nums.long{max-height:170px;overflow:auto}
 .nums span{font-family:var(--font-display);font-weight:700;font-variant-numeric:tabular-nums;background:var(--cell);border-radius:6px;padding:2px 8px;font-size:.95rem}
 .nums span.mine{background:var(--win);color:var(--surface)}
+.nums span.bad{background:var(--wait-bg);color:var(--err)}
 .nums span.wait{background:none;color:var(--muted);font-family:var(--font-body);font-weight:400;font-size:.85rem;padding:2px 0}
 details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
 .note{font-size:.82rem;color:var(--muted);margin:0}
 .empty{text-align:center;color:var(--muted);padding:18px}
+/* Comprobar mi lista */
+.cmp-out{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.cmp-out .grp b{display:block;font-size:.8rem;margin-bottom:4px}
 @media (max-width:520px){
   form.add{grid-template-columns:1fr 1fr}
   .pz .row{grid-template-columns:1fr}
@@ -114,6 +118,7 @@ details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
   .sum strong{font-size:1.1rem}
 }
 @media (prefers-reduced-motion:no-preference){button{transition:filter .15s}button:hover{filter:brightness(.96)}}
+
 /* Décimos más pequeños: 3 por fila en pantalla grande, 2 en móvil */
 ul.list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
 li.empty{grid-column:1/-1}
@@ -127,7 +132,6 @@ li.t{border-radius:10px}
 .prize .pill{font-size:.7rem;padding:1px 8px}
 .chips{padding:6px 10px 10px;gap:4px}
 .chips span{font-size:.68rem;padding:1px 6px}
-/* Boleto sencillo (si no carga la imagen), más compacto */
 .tk-img .fb{padding:8px 10px 10px}
 .tk-head{font-size:.55rem;letter-spacing:.06em}
 .digits{gap:3px}
@@ -170,6 +174,19 @@ li.t{border-radius:10px}
     <p class="err" id="err" role="alert"></p>
   </section>
 
+  <section class="panel">
+    <h2 style="margin-bottom:12px">Comprobar mi lista</h2>
+    <label for="fil">Buscar un número (completo o solo una parte, por ejemplo 345)</label>
+    <input id="fil" inputmode="numeric" maxlength="5" placeholder="Ej. 12345" autocomplete="off">
+    <p class="note" id="filMsg" style="margin-top:6px" aria-live="polite"></p>
+    <details id="cmp" style="margin-top:14px">
+      <summary>Comparar con mi lista completa</summary>
+      <p class="note" style="margin:8px 0">Pega todos los números que deberías tener (separados por comas, espacios o saltos de línea) y te digo si están todos añadidos.</p>
+      <textarea id="cmpIn" rows="4" placeholder="12345, 23456, 34567…"></textarea>
+      <div id="cmpOut" class="cmp-out" aria-live="polite"></div>
+    </details>
+  </section>
+
   <ul class="list" id="list"></ul>
 
   <section class="panel">
@@ -191,7 +208,7 @@ li.t{border-radius:10px}
   <section class="panel">
     <details id="manual">
       <summary>Introducir resultados a mano</summary>
-      <p class="note" style="margin-top:8px">Úsalo si la consulta automática no responde. Copia los números de la lista oficial. Separa varios con comas o espacios.</p>
+      <p class="note" style="margin-top:8px">Úsalo para probar o si la consulta automática no responde. Copia los números de la lista oficial. Separa varios con comas o espacios. Antes del sorteo la consulta automática no pisa lo que pongas aquí.</p>
       <div class="grid2">
         <div><label for="mG">El Gordo</label><input id="mG" inputmode="numeric"></div>
         <div><label for="mS">Segundo premio</label><input id="mS" inputmode="numeric"></div>
@@ -277,6 +294,8 @@ const Loteria = (() => {
   let apiRaw = {};                           // lo que devuelve la API por número
   let msg = '';
   let busy = false, again = false, lastCheck = null;
+  let rev = 0;                               // sube cada vez que se cambian los resultados a mano
+  let filtro = '';                           // texto del buscador de números
   const sigOf = a => a.map(t => t.n).sort().join(',');
   let lastSig = sigOf(tickets);
 
@@ -335,10 +354,44 @@ const Loteria = (() => {
 
   function parseList(s) { return (String(s).match(/\d{1,5}/g) || []).map(Loteria.pad); }
 
+  // Comparar la cartera con una lista pegada
+  function renderCmp() {
+    const out = $('cmpOut');
+    out.innerHTML = '';
+    const toks = $('cmpIn').value.match(/\d+/g) || [];
+    if (!toks.length) return;
+    const seen = new Set(), dup = new Set(), invalid = [];
+    toks.forEach(x => {
+      if (x.length === 5) { if (seen.has(x)) dup.add(x); seen.add(x); }
+      else if (x.length === 4 || x.length > 5) invalid.push(x);   // las cifras de 1 a 3 se toman por euros y se ignoran
+    });
+    const mine = new Set(tickets.map(t => t.n));
+    const falta = [...seen].filter(x => !mine.has(x));
+    const sobra = [...mine].filter(x => !seen.has(x));
+    const top = document.createElement('p');
+    top.className = 'note';
+    if (!seen.size) top.innerHTML = '<span class="pill">Sin números válidos</span> No veo ningún número de 5 cifras en lo que has pegado.';
+    else if (!falta.length && !sobra.length) top.innerHTML = '<span class="pill win">Están todos</span> Tus ' + seen.size + ' números de la lista coinciden con los que has añadido.';
+    else top.innerHTML = '<span class="pill">Revisa la lista</span> ' + (seen.size - falta.length) + ' de ' + seen.size + ' números de tu lista están añadidos.';
+    out.appendChild(top);
+    const grp = (title, arr, cls) => {
+      if (!arr.length) return;
+      const g = document.createElement('div'); g.className = 'grp';
+      const b = document.createElement('b'); b.textContent = title;
+      const n = document.createElement('div'); n.className = 'nums';
+      arr.forEach(x => { const s = document.createElement('span'); s.textContent = x; if (cls) s.className = cls; n.appendChild(s); });
+      g.append(b, n); out.appendChild(g);
+    };
+    grp('Faltan por añadir (' + falta.length + ')', falta, 'bad');
+    grp('Añadidos, pero no están en tu lista (' + sobra.length + ')', sobra, 'bad');
+    grp('Repetidos en tu lista pegada', [...dup], '');
+    grp('Sin 5 cifras (revísalos)', invalid, 'bad');
+  }
+
   function render() {
     const list = $('list');
     list.innerHTML = '';
-    let played = 0, gross = 0, net = 0;
+    let played = 0, gross = 0, net = 0, shown = 0;
     if (!tickets.length) {
       list.innerHTML = '<li class="empty">Aún no has añadido ningún número.</li>';
     }
@@ -346,6 +399,8 @@ const Loteria = (() => {
       played += t.e;
       const r = Loteria.money(t.n, t.e, R);
       gross += r.gross; net += r.net;
+      if (filtro && !t.n.includes(filtro)) return;   // el filtro solo oculta la tarjeta; el resumen cuenta todos
+      shown++;
       const won = r.gross > 0;
       const li = document.createElement('li');
       li.className = 't' + (won ? ' won' : '');
@@ -380,6 +435,11 @@ const Loteria = (() => {
       }
       list.appendChild(li);
     });
+    if (tickets.length && filtro && !shown) list.innerHTML = '<li class="empty">Ningún número de tu lista coincide con «' + esc(filtro) + '».</li>';
+    const fm = $('filMsg');
+    if (!filtro) fm.textContent = '';
+    else if (filtro.length === 5) fm.textContent = shown ? 'Sí, lo tienes: ' + shown + (shown === 1 ? ' vez' : ' veces') + ' en tu lista.' : 'No tienes el ' + filtro + ' en tu lista.';
+    else fm.textContent = shown ? shown + (shown === 1 ? ' número contiene' : ' números contienen') + ' «' + filtro + '».' : 'Ningún número de tu lista contiene «' + filtro + '».';
     $('sPlayed').textContent = eur.format(played);
     $('sGross').textContent = R ? eur.format(gross) : '—';
     $('sNet').textContent = R ? eur.format(net) : '—';
@@ -387,6 +447,7 @@ const Loteria = (() => {
     $('cProfit').className = R && net - played > 0 ? 'main' : '';
     $('status').innerHTML = statusText();
     renderPrizes();
+    renderCmp();
   }
 
   function statusText() {
@@ -438,7 +499,15 @@ const Loteria = (() => {
 
   async function autoCheck() {
     if (busy) { again = true; return; }
+    // Antes del sorteo no se consulta nada: así no se pisan los resultados puestos a mano para probar
+    if (new Date() < DRAW) {
+      lastCheck = new Date();
+      msg = 'El sorteo aún no ha empezado. La consulta automática empieza el 22 de diciembre a las 8:30.';
+      render();
+      return;
+    }
     busy = true;
+    const myRev = rev;
     if (!R) { msg = 'Consultando…'; render(); }
     try {
       const o = await getJson('n=resumen');
@@ -467,10 +536,12 @@ const Loteria = (() => {
           } else if (Math.abs(p - exp) > 1) dif.push(tk.n);
         } catch (e) { /* un número sin respuesta no bloquea el resto */ }
       }
+      if (myRev !== rev) return;   // mientras tanto se han puesto o borrado resultados a mano: se descarta esta consulta
       R = nueva; source = 'auto'; state = st || 1; apiRaw = nuevoRaw; lastCheck = new Date();
       msg = dif.length ? 'Aviso: la consulta automática no coincide con el cálculo en ' + [...new Set(dif)].join(', ') + '. Fíate de la lista oficial.' : '';
       saveR(); render();
     } catch (e) {
+      if (myRev !== rev) return;
       msg = 'No he podido consultar los resultados desde aquí.' + (R ? ' Se muestran los últimos que tenía.' : ' Introdúcelos a mano abajo.');
       render();
     } finally {
@@ -506,15 +577,25 @@ const Loteria = (() => {
     else { tickets = tickets.filter(t => String(t.id) !== id); save(); render(); ticketsChanged(); }
   });
   $('check').addEventListener('click', autoCheck);
+  $('fil').addEventListener('input', ev => { filtro = ev.target.value.replace(/\D/g, ''); render(); });
+  $('cmpIn').addEventListener('input', renderCmp);
   $('applyManual').addEventListener('click', () => {
     const g = parseList($('mG').value)[0];
-    if (!g) { msg = 'Falta el número del Gordo.'; render(); return; }
+    if (!g) { msg = 'Falta el número del Gordo.'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    rev++;
     R = { g, s: parseList($('mS').value)[0], t: parseList($('mT').value)[0],
           c: parseList($('mC').value), q: parseList($('mQ').value), pedrea: parseList($('mP').value) };
     R.s = R.s || ''; R.t = R.t || '';
-    source = 'manual'; state = null; apiRaw = {}; msg = ''; saveR(); render();
+    source = 'manual'; state = null; apiRaw = {};
+    const ganan = tickets.filter(t => Loteria.money(t.n, t.e, R).gross > 0).length;
+    msg = !tickets.length ? 'Aún no tienes números añadidos para comprobar.'
+      : ganan ? 'Con estos resultados tienen premio ' + ganan + ' de tus ' + tickets.length + ' números.'
+      : 'Con estos resultados ninguno de tus ' + tickets.length + ' números tiene premio.';
+    saveR(); render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   $('clearManual').addEventListener('click', () => {
+    rev++;
     R = null; source = null; state = null; apiRaw = {}; msg = ''; saveR();
     ['mG', 'mS', 'mT', 'mC', 'mQ', 'mP'].forEach(i => $(i).value = ''); render();
   });
