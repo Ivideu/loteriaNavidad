@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mis décimos de Navidad</title>
-<meta name="claude:search" content="Comprobador de Lotería de Navidad. Se apuntan los números jugados y los euros de cada uno, y la página calcula el premio de cada número (Gordo, aproximaciones, centenas, terminaciones, reintegro, pedrea) con el resultado del sorteo del 22 de diciembre. Muestra lo jugado, lo ganado, lo que se cobra tras Hacienda y la ganancia. Estilo de décimo, con cifras en casillas.">
+<meta name="claude:search" content="Comprobador de Lotería de Navidad. Se apuntan los números jugados y los euros de cada uno, y la página calcula el premio de cada número (Gordo, aproximaciones, centenas, terminaciones, reintegro, pedrea) con el resultado del sorteo del 22 de diciembre. Muestra lo jugado, lo ganado, lo que se cobra tras Hacienda y la ganancia. Cada número aparece escrito sobre la imagen de un décimo, en las cinco linternas.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
@@ -52,18 +52,48 @@ label{font-size:.8rem;color:var(--muted);font-weight:500;display:block;margin-bo
 form.add{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;align-items:end}
 form.add .full{grid-column:1/-1}
 .err{color:var(--err);font-size:.85rem;min-height:1.2em;margin:8px 0 0}
-ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-/* Boleto: cuerpo a la izquierda, matriz con el premio a la derecha, separados por una línea de corte */
-li.t{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+
+/* Décimo: la imagen del boleto con el número escrito encima, y debajo los datos y el premio */
+li.t{display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 li.t.won{border-color:var(--win);box-shadow:0 0 0 1px var(--win)}
-li.t .main{padding:12px 16px 14px;min-width:0;border-top:5px solid var(--accent);display:flex;flex-direction:column;gap:8px}
+.tk-img{position:relative;container-type:inline-size;background:#f4ecd3;line-height:0}
+.tk-img img.bg{display:block;width:100%;height:auto}
+.tk-img .ov{position:absolute;line-height:1}
+/* Las cinco linternas del boleto */
+.tk-img .ov.num{left:35.3%;width:42.4%;top:11.3%;height:14.4%;display:grid;grid-template-columns:repeat(5,1fr);place-items:center}
+.tk-img .ov.num span{width:80%;height:100%;display:flex;align-items:center;justify-content:center;
+  background:#fffaf0;color:#14110a;border:.35cqw solid #14110a;border-radius:1.4cqw;
+  font-family:var(--font-display);font-weight:700;font-size:6.2cqw;font-variant-numeric:tabular-nums}
+.tk-img.won .ov.num span{background:#ddf3e7;color:#0a7541;border-color:#0a7541}
+/* Fecha y número de sorteo, actualizados a 2026 sobre la foto del boleto */
+.tk-img .ov.fecha{left:36.5%;width:40.5%;top:47.2%;height:8%;background:#f4ecd3;color:#2b2b2b;
+  display:flex;align-items:center;justify-content:center;font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:3.3cqw;white-space:nowrap}
+.tk-img .ov.sorteo{left:85.4%;width:9.8%;top:6.6%;height:4.6%;background:#f8f1dc;color:#2b2b2b;
+  display:flex;align-items:center;justify-content:center;font-family:Arial,Helvetica,sans-serif;font-weight:500;font-size:3.3cqw}
+.tk-img.nover .ov.fecha,.tk-img.nover .ov.sorteo{display:none}
+/* Si la imagen no carga, se ve el boleto sencillo de siempre */
+.tk-img .fb{display:none;line-height:1.5;padding:12px 16px 14px;border-top:5px solid var(--accent);background:var(--surface)}
+.tk-img.noimg{background:var(--surface)}
+.tk-img.noimg img.bg,.tk-img.noimg .ov{display:none}
+.tk-img.noimg .fb{display:flex;flex-direction:column;gap:8px}
 .tk-head{display:flex;justify-content:space-between;gap:8px;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.digits{display:flex;gap:5px}
+.digits i{font-style:normal;font-family:var(--font-display);font-weight:700;font-size:1.6rem;line-height:1;width:2.4rem;height:3.1rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:var(--cell);border-radius:6px;font-variant-numeric:tabular-nums}
+.digits i em{font-style:normal;font-family:var(--font-body);font-weight:500;font-size:.5rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.tk-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-top:2px dashed var(--line);background:var(--cell)}
+.tk-foot .info{min-width:0;display:flex;flex-direction:column;gap:2px}
 .obs{font-size:.9rem;overflow-wrap:anywhere}
 .obs b{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:4px}
-.stub{position:relative;border-left:2px dashed var(--line);background:var(--cell);min-width:132px;padding:14px 16px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:4px}
-.stub::before,.stub::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}
-.stub::before{left:-9px;top:-9px}
-.stub::after{left:-9px;bottom:-9px}
+.meta{font-size:.85rem;color:var(--muted)}
+.prize{text-align:right;min-width:0;flex:none}
+.prize strong{font-family:var(--font-display);font-size:1.25rem;font-variant-numeric:tabular-nums;display:block}
+.prize.win strong{color:var(--win)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 14px}
+.chips span{font-size:.78rem;background:var(--win-bg);color:var(--win);border-radius:6px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.chips .raw{background:var(--cell);color:var(--muted)}
+.rm{background:none;border:none;color:var(--muted);padding:2px 6px;font-weight:500;font-size:.8rem}
+
 .pz{display:flex;flex-direction:column;gap:14px;margin-top:12px}
 .pz .row{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:6px 14px;align-items:start}
 .pz .row b{font-family:var(--font-display);font-size:.92rem;display:block}
@@ -73,33 +103,14 @@ li.t .main{padding:12px 16px 14px;min-width:0;border-top:5px solid var(--accent)
 .nums span{font-family:var(--font-display);font-weight:700;font-variant-numeric:tabular-nums;background:var(--cell);border-radius:6px;padding:2px 8px;font-size:.95rem}
 .nums span.mine{background:var(--win);color:var(--surface)}
 .nums span.wait{background:none;color:var(--muted);font-family:var(--font-body);font-weight:400;font-size:.85rem;padding:2px 0}
-.digits{display:flex;gap:5px}
-.digits i{font-style:normal;font-family:var(--font-display);font-weight:700;font-size:1.6rem;line-height:1;width:2.4rem;height:3.1rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:var(--cell);border-radius:6px;font-variant-numeric:tabular-nums}
-.digits i em{font-style:normal;font-family:var(--font-body);font-weight:500;font-size:.5rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
-.body{display:flex;gap:14px;min-width:0}
-.body .col{min-width:0;flex:1;display:flex;flex-direction:column;gap:8px}
-.art{width:84px;flex:none;align-self:flex-start;aspect-ratio:126/162;object-fit:cover;border:3px solid #c9a24d;outline:1px solid #8a6a22;border-radius:2px}
-.meta{font-size:.85rem;color:var(--muted)}
-.prize{text-align:right;min-width:0}
-.prize strong{font-family:var(--font-display);font-size:1.25rem;font-variant-numeric:tabular-nums;display:block}
-.prize.win strong{color:var(--win)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips span{font-size:.78rem;background:var(--win-bg);color:var(--win);border-radius:6px;padding:2px 8px;font-variant-numeric:tabular-nums}
-.chips .raw{background:var(--cell);color:var(--muted)}
-.rm{background:none;border:none;color:var(--muted);padding:2px 6px;font-weight:500;font-size:.8rem}
 details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
 .note{font-size:.82rem;color:var(--muted);margin:0}
 .empty{text-align:center;color:var(--muted);padding:18px}
 @media (max-width:520px){
   form.add{grid-template-columns:1fr 1fr}
-  li.t{grid-template-columns:1fr}
-  .stub{border-left:none;border-top:2px dashed var(--line);flex-direction:row;justify-content:space-between;align-items:center;min-width:0}
-  .stub::before{left:-9px;top:-9px}
-  .stub::after{left:auto;right:-9px;top:-9px;bottom:auto}
   .pz .row{grid-template-columns:1fr}
   .digits i{width:2rem;height:2.8rem;font-size:1.3rem;gap:4px}
-  .art{width:64px}
   .sum strong{font-size:1.1rem}
 }
 @media (prefers-reduced-motion:no-preference){button{transition:filter .15s}button:hover{filter:brightness(.96)}}
@@ -176,16 +187,6 @@ details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
   <p class="note">Importes por euro jugado según el reparto oficial: un décimo cuesta 20 €. Los premios son acumulables. Hacienda retiene el 20 % de lo que pasa de 40.000 € por décimo; el neto es una estimación. <span id="saveNote">Los números se guardan solo en este navegador.</span> Los premios de 2.000 € o más por décimo se cobran en BBVA o CaixaBank, con el décimo, hasta el 22 de marzo de 2027. La única lista válida es la oficial.</p>
 </main>
 
-<!-- ============================================================
-     IMAGEN DEL DÉCIMO (opcional)
-     Sustituye las comillas vacías por tu línea ART de siempre:
-     const ART = 'data:image/jpeg;base64,/9j/4AAQ...';
-     Si la dejas vacía, la página funciona igual, sin la miniatura.
-     ============================================================ -->
-<script id="art">
-const ART = '';
-</script>
-
 <script id="core">
 const Loteria = (() => {
   const pad = s => String(s).replace(/\D/g, '').padStart(5, '0').slice(-5);
@@ -230,6 +231,10 @@ const Loteria = (() => {
 (() => {
   const KEY = 'loteria-navidad-2026', RKEY = 'loteria-navidad-2026-resultados';
   const DRAW = new Date('2026-12-22T08:30:00+01:00');
+  // Imagen del boleto (déjala en la raíz del repositorio)
+  const IMG = 'loteria.jpg';
+  // true = tapa la fecha y el número de sorteo de la foto (2022) y escribe los de 2026
+  const SOBREESCRIBIR = true;
   const $ = id => document.getElementById(id);
   const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
   const mem = {};
@@ -321,25 +326,34 @@ const Loteria = (() => {
       const won = r.gross > 0;
       const li = document.createElement('li');
       li.className = 't' + (won ? ' won' : '');
+      const cells = t.n.split('').map(d => '<span>' + d + '</span>').join('');
       const digits = t.n.split('').map(d => '<i>' + d + '<em>' + WORDS[+d] + '</em></i>').join('');
       let right;
       if (!R) right = '<span class="pill">Pendiente</span>';
       else if (won) right = '<strong>' + eur.format(r.net) + '</strong><span class="meta">' + (r.tax > 0 ? 'bruto ' + eur.format(r.gross) : 'a cobrar') + '</span>';
       else right = '<span class="pill none">Sin premio</span>';
       li.innerHTML =
-        '<div class="main"><div class="tk-head"><span>Lotería Nacional de Navidad</span><span>22 · 12 · 2026</span></div>' +
-        '<div class="body">' +
-        (ART ? '<img class="art" alt="La Natividad en el templo, tabla del Maestro de las Medias Figuras" src="' + ART + '">' : '') +
-        '<div class="col"><div class="digits" aria-label="Número ' + t.n + '">' + digits + '</div>' +
-        (t.o ? '<div class="obs"><b>Obs.</b>' + esc(t.o) + '</div>' : '') +
-        '<div class="meta">' + eur.format(t.e) + ' jugados <button class="rm" type="button" data-id="' + t.id + '">Quitar</button></div></div></div></div>' +
-        '<div class="stub prize' + (won ? ' win' : '') + '">' + right + '</div>';
+        '<div class="tk-img' + (won ? ' won' : '') + (SOBREESCRIBIR ? '' : ' nover') + '">' +
+          '<img class="bg" alt="Décimo de Lotería Nacional de Navidad" src="' + IMG + '">' +
+          '<div class="ov sorteo" aria-hidden="true">102/26</div>' +
+          '<div class="ov fecha" aria-hidden="true">22 de diciembre de 2026</div>' +
+          '<div class="ov num" role="img" aria-label="Número ' + t.n + '">' + cells + '</div>' +
+          '<div class="fb"><div class="tk-head"><span>Lotería Nacional de Navidad</span><span>22 · 12 · 2026</span></div>' +
+          '<div class="digits" aria-label="Número ' + t.n + '">' + digits + '</div></div>' +
+        '</div>' +
+        '<div class="tk-foot"><div class="info">' +
+          (t.o ? '<div class="obs"><b>Obs.</b>' + esc(t.o) + '</div>' : '') +
+          '<div class="meta">' + eur.format(t.e) + ' jugados <button class="rm" type="button" data-id="' + t.id + '">Quitar</button></div>' +
+        '</div><div class="prize' + (won ? ' win' : '') + '">' + right + '</div></div>';
+      // Si la imagen no carga, se usa el boleto sencillo
+      const img = li.querySelector('img.bg');
+      img.addEventListener('error', () => img.parentNode.classList.add('noimg'));
       if (won || apiRaw[t.n] !== undefined) {
         const chips = document.createElement('div');
         chips.className = 'chips';
         r.items.forEach(x => { const s = document.createElement('span'); s.textContent = x.label + ': ' + eur.format(x.amount); chips.appendChild(s); });
         if (apiRaw[t.n] !== undefined) { const s = document.createElement('span'); s.className = 'raw'; s.textContent = 'Consulta automática: ' + eur.format(apiRaw[t.n]); chips.appendChild(s); }
-        li.querySelector('.main').appendChild(chips);
+        li.appendChild(chips);
       }
       list.appendChild(li);
     });
