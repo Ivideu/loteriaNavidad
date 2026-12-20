@@ -1,0 +1,33 @@
+name: Lotería de Navidad
+
+on:
+  schedule:
+    # Cron en UTC. El 22 de diciembre España va en UTC+1: el sorteo es de 8:30 a ~12:30 hora local.
+    - cron: '*/5 7-11 22 12 *'    # cada 5 min durante el sorteo
+    - cron: '*/20 12-21 22 12 *'  # cada 20 min por la tarde, hasta la lista oficial
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: 'Solo enviar un aviso de prueba al móvil'
+        type: boolean
+        default: true
+
+concurrency:
+  group: loteria
+  cancel-in-progress: false
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save firebase@10
+      - run: node .github/loteria-aviso.mjs
+        env:
+          LOTERIA_CODE: ${{ secrets.LOTERIA_CODE }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TEST: ${{ inputs.prueba && '1' || '' }}
