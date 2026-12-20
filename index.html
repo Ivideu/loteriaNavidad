@@ -114,6 +114,29 @@ details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
   .sum strong{font-size:1.1rem}
 }
 @media (prefers-reduced-motion:no-preference){button{transition:filter .15s}button:hover{filter:brightness(.96)}}
+/* Décimos más pequeños: 3 por fila en pantalla grande, 2 en móvil */
+ul.list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+li.empty{grid-column:1/-1}
+li.t{border-radius:10px}
+.tk-foot{flex-direction:column;align-items:flex-start;gap:6px;padding:8px 10px}
+.tk-foot .info{width:100%}
+.tk-foot .obs{font-size:.78rem}
+.tk-foot .meta{font-size:.74rem}
+.prize{text-align:left}
+.prize strong{font-size:1rem}
+.prize .pill{font-size:.7rem;padding:1px 8px}
+.chips{padding:6px 10px 10px;gap:4px}
+.chips span{font-size:.68rem;padding:1px 6px}
+/* Boleto sencillo (si no carga la imagen), más compacto */
+.tk-img .fb{padding:8px 10px 10px}
+.tk-head{font-size:.55rem;letter-spacing:.06em}
+.digits{gap:3px}
+.digits i{width:1.5rem;height:2.1rem;font-size:1rem;gap:2px}
+.digits i em{font-size:.38rem}
+@media (max-width:520px){
+  ul.list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .digits i{width:1.3rem;height:1.9rem;font-size:.9rem}
+}
 </style>
 
 </head>
