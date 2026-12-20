@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mis décimos de Navidad</title>
-<meta name="claude:search" content="Comprobador de Lotería de Navidad. Se apuntan los números jugados y los euros de cada uno, y la página calcula el premio de cada número (Gordo, aproximaciones, centenas, terminaciones, reintegro, pedrea) con el resultado del sorteo del 22 de diciembre. Permite buscar un número y comparar la cartera con una lista pegada. Muestra lo jugado, lo ganado, lo que se cobra tras Hacienda y la ganancia. Cada número aparece escrito sobre la imagen de un décimo, en las cinco linternas.">
+<meta name="claude:search" content="Comprobador de Lotería de Navidad. Se apuntan los números jugados y los euros de cada uno, y la página calcula el premio de cada número (Gordo, aproximaciones, centenas, terminaciones, reintegro, pedrea) con el resultado del sorteo del 22 de diciembre. Un buscador deja ver solo uno o varios números y oculta el resto. Muestra lo jugado, lo ganado, lo que se cobra tras Hacienda y la ganancia. Cada número aparece escrito sobre la imagen de un décimo, con fondo degradado navideño.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
@@ -108,7 +108,7 @@ details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
 .note{font-size:.82rem;color:var(--muted);margin:0}
 .empty{text-align:center;color:var(--muted);padding:18px}
-/* Comprobar mi lista */
+/* Comparar con mi lista */
 .cmp-out{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 .cmp-out .grp b{display:block;font-size:.8rem;margin-bottom:4px}
 @media (max-width:520px){
@@ -141,21 +141,65 @@ li.t{border-radius:10px}
   ul.list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .digits i{width:1.3rem;height:1.9rem;font-size:.9rem}
 }
+
+/* Fondo degradado ambientado en la Lotería de Navidad: crema, rosa pálido, azul hielo, brillo dorado y nieve */
+:root{--bgart:
+  radial-gradient(circle at 12% 8%,rgba(255,255,255,.95) 0 1.5px,transparent 2.5px) 0 0/90px 90px,
+  radial-gradient(circle at 60% 55%,rgba(255,255,255,.8) 0 1px,transparent 2px) 0 0/140px 140px,
+  radial-gradient(60% 40% at 90% 0%,rgba(226,184,84,.30),transparent 70%),
+  radial-gradient(50% 40% at 0% 100%,rgba(200,16,46,.10),transparent 70%),
+  linear-gradient(165deg,#fcf4e0 0%,#f8e9e7 40%,#e8eff1 75%,#e2ebf6 100%)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bgart:
+  radial-gradient(circle at 12% 8%,rgba(255,255,255,.35) 0 1.5px,transparent 2.5px) 0 0/90px 90px,
+  radial-gradient(circle at 60% 55%,rgba(255,255,255,.22) 0 1px,transparent 2px) 0 0/140px 140px,
+  radial-gradient(60% 40% at 90% 0%,rgba(242,194,90,.14),transparent 70%),
+  radial-gradient(50% 40% at 0% 100%,rgba(255,77,102,.12),transparent 70%),
+  linear-gradient(165deg,#0b1226 0%,#141a3a 45%,#2a1424 100%)}}
+:root[data-theme="dark"]{--bgart:
+  radial-gradient(circle at 12% 8%,rgba(255,255,255,.35) 0 1.5px,transparent 2.5px) 0 0/90px 90px,
+  radial-gradient(circle at 60% 55%,rgba(255,255,255,.22) 0 1px,transparent 2px) 0 0/140px 140px,
+  radial-gradient(60% 40% at 90% 0%,rgba(242,194,90,.14),transparent 70%),
+  radial-gradient(50% 40% at 0% 100%,rgba(255,77,102,.12),transparent 70%),
+  linear-gradient(165deg,#0b1226 0%,#141a3a 45%,#2a1424 100%)}
+html{background:var(--bg)}
+body{background:transparent;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bgart)}
+
+/* Buscador: barra fija arriba; al filtrar se ocultan los paneles marcados con .hf */
+.filtro{position:sticky;top:8px;z-index:5;box-shadow:0 6px 18px rgba(15,26,54,.10)}
+.filrow{display:flex;gap:8px}
+.filrow input{flex:1 1 auto}
+.filrow button{flex:none}
+#filRes{margin-top:8px}
+#filRes:empty{display:none}
+body.filtrando .hf{display:none !important}
+ul.list.uno{grid-template-columns:minmax(0,360px);justify-content:center}
 </style>
 
 </head>
 <body>
 <main>
-  <header>
+  <header class="hf">
     <div class="eyebrow">Sorteo Extraordinario de Navidad · 22 de diciembre de 2026</div>
     <h1>Mis décimos</h1>
   </header>
 
-  <section class="panel status" aria-live="polite">
+  <section class="panel filtro" aria-label="Buscador">
+    <label for="fil">Buscar números (uno o varios, completos o una parte; también por observación)</label>
+    <div class="filrow">
+      <input id="fil" type="search" placeholder="Ej. 12345 23456 345 abuela" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="filClear" type="button" hidden>Ver todos</button>
+    </div>
+    <p class="note" id="filMsg" style="margin-top:6px" aria-live="polite"></p>
+    <div id="filRes" class="nums"></div>
+  </section>
+
+  <section class="panel status hf" aria-live="polite">
     <p id="status"></p>
     <button id="check" class="primary" type="button">Comprobar ahora</button>
   </section>
 
+  <p class="note" id="sumTag" hidden></p>
   <section class="sum" aria-label="Resumen">
     <div><span>Jugado</span><strong id="sPlayed">0 €</strong></div>
     <div><span>Premios (bruto)</span><strong id="sGross">—</strong></div>
@@ -163,7 +207,7 @@ li.t{border-radius:10px}
     <div id="cProfit"><span>Ganancia (neto − jugado)</span><strong id="sProfit">—</strong></div>
   </section>
 
-  <section class="panel">
+  <section class="panel hf">
     <h2 style="margin-bottom:12px">Añadir número</h2>
     <form class="add" id="addForm" autocomplete="off">
       <div><label for="num">Número (5 cifras)</label><input id="num" inputmode="numeric" maxlength="5" placeholder="12345"></div>
@@ -174,13 +218,9 @@ li.t{border-radius:10px}
     <p class="err" id="err" role="alert"></p>
   </section>
 
-  <section class="panel">
-    <h2 style="margin-bottom:12px">Comprobar mi lista</h2>
-    <label for="fil">Buscar un número (completo o solo una parte, por ejemplo 345)</label>
-    <input id="fil" inputmode="numeric" maxlength="5" placeholder="Ej. 12345" autocomplete="off">
-    <p class="note" id="filMsg" style="margin-top:6px" aria-live="polite"></p>
-    <details id="cmp" style="margin-top:14px">
-      <summary>Comparar con mi lista completa</summary>
+  <section class="panel hf">
+    <details id="cmp">
+      <summary>Comprobar que están todos mis números</summary>
       <p class="note" style="margin:8px 0">Pega todos los números que deberías tener (separados por comas, espacios o saltos de línea) y te digo si están todos añadidos.</p>
       <textarea id="cmpIn" rows="4" placeholder="12345, 23456, 34567…"></textarea>
       <div id="cmpOut" class="cmp-out" aria-live="polite"></div>
@@ -189,12 +229,12 @@ li.t{border-radius:10px}
 
   <ul class="list" id="list"></ul>
 
-  <section class="panel">
+  <section class="panel hf">
     <h2>Premios del sorteo</h2>
     <div class="pz" id="pz"></div>
   </section>
 
-  <section class="panel" id="syncPanel" hidden>
+  <section class="panel hf" id="syncPanel" hidden>
     <h2>Sincronizar entre aparatos</h2>
     <p class="note" style="margin:6px 0 12px">Escribe el mismo código en el móvil y en el ordenador. Elige uno largo y difícil de adivinar: quien lo sepa puede ver y cambiar tus números.</p>
     <form id="syncForm" style="display:flex;gap:10px;flex-wrap:wrap" autocomplete="off">
@@ -205,7 +245,7 @@ li.t{border-radius:10px}
     <p class="note" id="syncMsg" style="margin-top:8px"></p>
   </section>
 
-  <section class="panel">
+  <section class="panel hf">
     <details id="manual">
       <summary>Introducir resultados a mano</summary>
       <p class="note" style="margin-top:8px">Úsalo para probar o si la consulta automática no responde. Copia los números de la lista oficial. Separa varios con comas o espacios. Antes del sorteo la consulta automática no pisa lo que pongas aquí.</p>
@@ -224,7 +264,7 @@ li.t{border-radius:10px}
     </details>
   </section>
 
-  <p class="note">Importes por euro jugado según el reparto oficial: un décimo cuesta 20 €. Los premios son acumulables. Hacienda retiene el 20 % de lo que pasa de 40.000 € por décimo; el neto es una estimación. <span id="saveNote">Los números se guardan solo en este navegador.</span> Los premios de 2.000 € o más por décimo se cobran en BBVA o CaixaBank, con el décimo, hasta el 22 de marzo de 2027. La única lista válida es la oficial.</p>
+  <p class="note hf">Importes por euro jugado según el reparto oficial: un décimo cuesta 20 €. Los premios son acumulables. Hacienda retiene el 20 % de lo que pasa de 40.000 € por décimo; el neto es una estimación. <span id="saveNote">Los números se guardan solo en este navegador.</span> Los premios de 2.000 € o más por décimo se cobran en BBVA o CaixaBank, con el décimo, hasta el 22 de marzo de 2027. La única lista válida es la oficial.</p>
 </main>
 
 <script id="core">
@@ -295,7 +335,7 @@ const Loteria = (() => {
   let msg = '';
   let busy = false, again = false, lastCheck = null;
   let rev = 0;                               // sube cada vez que se cambian los resultados a mano
-  let filtro = '';                           // texto del buscador de números
+  let filtro = [];                           // términos del buscador (números o texto de la observación)
   const sigOf = a => a.map(t => t.n).sort().join(',');
   let lastSig = sigOf(tickets);
 
@@ -311,6 +351,12 @@ const Loteria = (() => {
 
   const WORDS = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const parseFiltro = v => v.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+  const isNum = f => /^\d+$/.test(f);
+  // Un término de solo cifras busca dentro del número; uno con letras busca en la observación
+  const termMatch = (t, f) => isNum(f) ? t.n.includes(f) : norm(t.o || '').includes(norm(f));
+  const matches = t => !filtro.length || filtro.some(f => termMatch(t, f));
 
   function renderPrizes() {
     const box = $('pz');
@@ -389,6 +435,9 @@ const Loteria = (() => {
   }
 
   function render() {
+    const filtrando = filtro.length > 0;
+    document.body.classList.toggle('filtrando', filtrando);
+    $('filClear').hidden = !filtrando;
     const list = $('list');
     list.innerHTML = '';
     let played = 0, gross = 0, net = 0, shown = 0;
@@ -396,11 +445,11 @@ const Loteria = (() => {
       list.innerHTML = '<li class="empty">Aún no has añadido ningún número.</li>';
     }
     tickets.forEach(t => {
+      if (!matches(t)) return;   // lo que no coincide con el buscador se oculta y no cuenta en el resumen
+      shown++;
       played += t.e;
       const r = Loteria.money(t.n, t.e, R);
       gross += r.gross; net += r.net;
-      if (filtro && !t.n.includes(filtro)) return;   // el filtro solo oculta la tarjeta; el resumen cuenta todos
-      shown++;
       const won = r.gross > 0;
       const li = document.createElement('li');
       li.className = 't' + (won ? ' won' : '');
@@ -435,11 +484,27 @@ const Loteria = (() => {
       }
       list.appendChild(li);
     });
-    if (tickets.length && filtro && !shown) list.innerHTML = '<li class="empty">Ningún número de tu lista coincide con «' + esc(filtro) + '».</li>';
-    const fm = $('filMsg');
-    if (!filtro) fm.textContent = '';
-    else if (filtro.length === 5) fm.textContent = shown ? 'Sí, lo tienes: ' + shown + (shown === 1 ? ' vez' : ' veces') + ' en tu lista.' : 'No tienes el ' + filtro + ' en tu lista.';
-    else fm.textContent = shown ? shown + (shown === 1 ? ' número contiene' : ' números contienen') + ' «' + filtro + '».' : 'Ningún número de tu lista contiene «' + filtro + '».';
+    if (tickets.length && filtrando && !shown) list.innerHTML = '<li class="empty">Ningún número de tu lista coincide con la búsqueda.</li>';
+    list.className = 'list' + (filtrando && shown === 1 ? ' uno' : '');
+
+    // Mensaje y etiquetas del buscador: una por término, verde si está en tu lista y rojo si no
+    $('filMsg').textContent = filtrando ? 'Mostrando ' + shown + ' de ' + tickets.length + (tickets.length === 1 ? ' número.' : ' números.') : '';
+    const fr = $('filRes');
+    fr.innerHTML = '';
+    filtro.forEach(f => {
+      const exacto = isNum(f) && f.length === 5;
+      const c = tickets.filter(t => exacto ? t.n === f : termMatch(t, f)).length;
+      const s = document.createElement('span');
+      s.className = c ? 'mine' : 'bad';
+      s.textContent = f + (c
+        ? (exacto ? ' · lo tienes' + (c > 1 ? ' ×' + c : '') : ' · ' + c + (c === 1 ? ' coincidencia' : ' coincidencias'))
+        : ' · no está');
+      fr.appendChild(s);
+    });
+    const tag = $('sumTag');
+    tag.hidden = !filtrando;
+    if (filtrando) tag.textContent = 'El resumen cuenta solo los ' + shown + (shown === 1 ? ' número' : ' números') + ' que se muestran, no toda tu lista.';
+
     $('sPlayed').textContent = eur.format(played);
     $('sGross').textContent = R ? eur.format(gross) : '—';
     $('sNet').textContent = R ? eur.format(net) : '—';
@@ -577,7 +642,8 @@ const Loteria = (() => {
     else { tickets = tickets.filter(t => String(t.id) !== id); save(); render(); ticketsChanged(); }
   });
   $('check').addEventListener('click', autoCheck);
-  $('fil').addEventListener('input', ev => { filtro = ev.target.value.replace(/\D/g, ''); render(); });
+  $('fil').addEventListener('input', ev => { filtro = parseFiltro(ev.target.value); render(); });
+  $('filClear').addEventListener('click', () => { $('fil').value = ''; filtro = []; render(); $('fil').focus(); });
   $('cmpIn').addEventListener('input', renderCmp);
   $('applyManual').addEventListener('click', () => {
     const g = parseList($('mG').value)[0];
