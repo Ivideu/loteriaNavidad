@@ -1,0 +1,400 @@
+<title>Mis décimos de Navidad</title>
+<meta name="claude:search" content="Comprobador de Lotería de Navidad. Se apuntan los números jugados y los euros de cada uno, y la página calcula el premio de cada número (Gordo, aproximaciones, centenas, terminaciones, reintegro, pedrea) con el resultado del sorteo del 22 de diciembre. Muestra lo jugado, lo ganado y lo que se cobra tras Hacienda. Estilo de décimo, con cifras en casillas.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: una sola columna de décimos, resumen arriba, resultados manuales plegados abajo */
+:root{
+  --bg:#f1f3f8; --surface:#ffffff; --ink:#0f1a36; --muted:#5a6685; --line:#d8dde9;
+  --cell:#eaeef6; --accent:#c8102e; --accent-ink:#ffffff;
+  --win:#0a7541; --win-bg:#ddf3e7; --wait:#8a5a00; --wait-bg:#fcefcf; --err:#b00020;
+  --font-display:"Space Grotesk",system-ui,sans-serif; --font-body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1226; --surface:#131c36; --ink:#e9edf8; --muted:#93a0c2; --line:#26325a;
+  --cell:#1c2748; --accent:#ff4d66; --accent-ink:#10131f;
+  --win:#5fdc9b; --win-bg:#10382a; --wait:#f2c25a; --wait-bg:#3a2d0d; --err:#ff8a9b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1226; --surface:#131c36; --ink:#e9edf8; --muted:#93a0c2; --line:#26325a;
+  --cell:#1c2748; --accent:#ff4d66; --accent-ink:#10131f;
+  --win:#5fdc9b; --win-bg:#10382a; --wait:#f2c25a; --wait-bg:#3a2d0d; --err:#ff8a9b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+main{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2{font-family:var(--font-display);margin:0;text-wrap:balance;line-height:1.15}
+h1{font-size:2rem;letter-spacing:-.01em}
+h2{font-size:1.05rem}
+.eyebrow{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.status{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.status p{margin:0;min-width:0;flex:1 1 220px}
+.pill{display:inline-block;font-size:.78rem;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--wait-bg);color:var(--wait)}
+.pill.win{background:var(--win-bg);color:var(--win)}
+.pill.none{background:var(--cell);color:var(--muted)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--surface);padding:8px 14px;font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+label{font-size:.8rem;color:var(--muted);font-weight:500;display:block;margin-bottom:4px}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sum div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.sum span{display:block;font-size:.75rem;color:var(--muted)}
+.sum strong{font-family:var(--font-display);font-size:1.35rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sum .main strong{color:var(--win)}
+form.add{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;align-items:end}
+form.add .full{grid-column:1/-1}
+.err{color:var(--err);font-size:.85rem;min-height:1.2em;margin:8px 0 0}
+ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+/* Boleto: cuerpo a la izquierda, matriz con el premio a la derecha, separados por una línea de corte */
+li.t{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+li.t.won{border-color:var(--win);box-shadow:0 0 0 1px var(--win)}
+li.t .main{padding:12px 16px 14px;min-width:0;border-top:5px solid var(--accent);display:flex;flex-direction:column;gap:8px}
+.tk-head{display:flex;justify-content:space-between;gap:8px;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.obs{font-size:.9rem;overflow-wrap:anywhere}
+.obs b{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:4px}
+.stub{position:relative;border-left:2px dashed var(--line);background:var(--cell);min-width:132px;padding:14px 16px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:4px}
+.stub::before,.stub::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}
+.stub::before{left:-9px;top:-9px}
+.stub::after{left:-9px;bottom:-9px}
+.pz{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.pz .row{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:6px 14px;align-items:start}
+.pz .row b{font-family:var(--font-display);font-size:.92rem;display:block}
+.pz .row small{display:block;color:var(--muted);font-size:.76rem}
+.nums{display:flex;flex-wrap:wrap;gap:6px}
+.nums.long{max-height:170px;overflow:auto}
+.nums span{font-family:var(--font-display);font-weight:700;font-variant-numeric:tabular-nums;background:var(--cell);border-radius:6px;padding:2px 8px;font-size:.95rem}
+.nums span.mine{background:var(--win);color:var(--surface)}
+.nums span.wait{background:none;color:var(--muted);font-family:var(--font-body);font-weight:400;font-size:.85rem;padding:2px 0}
+.digits{display:flex;gap:5px}
+.digits i{font-style:normal;font-family:var(--font-display);font-weight:700;font-size:1.5rem;width:2.1rem;height:2.7rem;display:grid;place-items:center;background:var(--cell);border-radius:6px;font-variant-numeric:tabular-nums}
+.meta{font-size:.85rem;color:var(--muted)}
+.prize{text-align:right;min-width:0}
+.prize strong{font-family:var(--font-display);font-size:1.25rem;font-variant-numeric:tabular-nums;display:block}
+.prize.win strong{color:var(--win)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{font-size:.78rem;background:var(--win-bg);color:var(--win);border-radius:6px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.chips .raw{background:var(--cell);color:var(--muted)}
+.rm{background:none;border:none;color:var(--muted);padding:2px 6px;font-weight:500;font-size:.8rem}
+details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.note{font-size:.82rem;color:var(--muted);margin:0}
+.empty{text-align:center;color:var(--muted);padding:18px}
+@media (max-width:520px){
+  form.add{grid-template-columns:1fr 1fr}
+  li.t{grid-template-columns:1fr}
+  .stub{border-left:none;border-top:2px dashed var(--line);flex-direction:row;justify-content:space-between;align-items:center;min-width:0}
+  .stub::before{left:-9px;top:-9px}
+  .stub::after{left:auto;right:-9px;top:-9px;bottom:auto}
+  .pz .row{grid-template-columns:1fr}
+  .digits i{width:1.8rem;height:2.4rem;font-size:1.25rem}
+  .sum strong{font-size:1.1rem}
+}
+@media (prefers-reduced-motion:no-preference){button{transition:filter .15s}button:hover{filter:brightness(.96)}}
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">Sorteo Extraordinario de Navidad · 22 de diciembre de 2026</div>
+    <h1>Mis décimos</h1>
+  </header>
+
+  <section class="panel status" aria-live="polite">
+    <p id="status"></p>
+    <button id="check" class="primary" type="button">Comprobar ahora</button>
+  </section>
+
+  <section class="sum" aria-label="Resumen">
+    <div><span>Jugado</span><strong id="sPlayed">0 €</strong></div>
+    <div><span>Premios (bruto)</span><strong id="sGross">—</strong></div>
+    <div class="main"><span>A cobrar (neto)</span><strong id="sNet">—</strong></div>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin-bottom:12px">Añadir número</h2>
+    <form class="add" id="addForm" autocomplete="off">
+      <div><label for="num">Número (5 cifras)</label><input id="num" inputmode="numeric" maxlength="5" placeholder="12345"></div>
+      <div><label for="eur">Euros jugados</label><input id="eur" inputmode="decimal" placeholder="20"></div>
+      <div class="full"><label for="obs">Observación (para saber de quién o de dónde es)</label><input id="obs" maxlength="60" placeholder="Ej. Décimo de la abuela, administración del barrio"></div>
+      <button class="primary full" type="submit">Añadir</button>
+    </form>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+
+  <ul class="list" id="list"></ul>
+
+  <section class="panel">
+    <h2>Premios del sorteo</h2>
+    <div class="pz" id="pz"></div>
+  </section>
+
+  <section class="panel">
+    <details id="manual">
+      <summary>Introducir resultados a mano</summary>
+      <p class="note" style="margin-top:8px">Úsalo si la consulta automática no responde. Copia los números de la lista oficial. Separa varios con comas o espacios.</p>
+      <div class="grid2">
+        <div><label for="mG">El Gordo</label><input id="mG" inputmode="numeric"></div>
+        <div><label for="mS">Segundo premio</label><input id="mS" inputmode="numeric"></div>
+        <div><label for="mT">Tercer premio</label><input id="mT" inputmode="numeric"></div>
+        <div><label for="mC">Cuartos premios (2)</label><input id="mC" inputmode="numeric"></div>
+      </div>
+      <div style="margin-top:10px"><label for="mQ">Quintos premios (8)</label><input id="mQ" inputmode="numeric"></div>
+      <div style="margin-top:10px"><label for="mP">Pedrea (opcional, pega la lista)</label><textarea id="mP" rows="3"></textarea></div>
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+        <button id="applyManual" class="primary" type="button">Calcular con estos resultados</button>
+        <button id="clearManual" type="button">Borrar resultados</button>
+      </div>
+    </details>
+  </section>
+
+  <p class="note">Importes por euro jugado según el reparto oficial: un décimo cuesta 20 €. Los premios son acumulables. Hacienda retiene el 20 % de lo que pasa de 40.000 € por décimo; el neto es una estimación. Los números se guardan solo en este navegador. Los premios de 2.000 € o más por décimo se cobran en banco con el décimo y el DNI.</p>
+</main>
+
+<script id="core">
+const Loteria = (() => {
+  const pad = s => String(s).replace(/\D/g, '').padStart(5, '0').slice(-5);
+  // Premio por cada euro jugado (el décimo son 20 €)
+  const P = { gordo: 20000, segundo: 6250, tercero: 2500, cuarto: 1000, quinto: 300,
+              aproxG: 100, aproxS: 62.5, aproxT: 48, centena: 5, terminacion: 5, reintegro: 1, pedrea: 50 };
+  function neighbours(n) {
+    const v = parseInt(n, 10);
+    return [pad((v + 99999) % 100000), pad((v + 1) % 100000)];
+  }
+  // R = { g, s, t, c:[...], q:[...], pedrea:[...] } (cualquier parte puede faltar)
+  function items(n, R) {
+    n = pad(n);
+    const out = [], add = (label, per) => out.push({ label, per });
+    if (!R) return out;
+    const top = [['Gordo', R.g, P.gordo, P.aproxG], ['2.º premio', R.s, P.segundo, P.aproxS], ['3.er premio', R.t, P.tercero, P.aproxT]];
+    for (const [name, x, per, aprox] of top) {
+      if (!x) continue;
+      if (n === x) add(name, per);
+      if (neighbours(x).includes(n)) add('Aproximación al ' + name.toLowerCase(), aprox);
+    }
+    for (const x of (R.c || [])) if (n === x) add('4.º premio', P.cuarto);
+    for (const x of (R.q || [])) if (n === x) add('5.º premio', P.quinto);
+    const cent = [['Gordo', R.g], ['2.º premio', R.s], ['3.er premio', R.t]]
+      .concat((R.c || []).map(x => ['4.º premio', x]));
+    for (const [name, x] of cent) if (x && n !== x && n.slice(0, 3) === x.slice(0, 3)) add('Centena del ' + name.toLowerCase(), P.centena);
+    for (const [name, x] of top) if (x[1] && n !== x[1] && n.slice(3) === x[1].slice(3)) add('Terminación del ' + name.toLowerCase(), P.terminacion);
+    if (R.g && n !== R.g && n[4] === R.g[4]) add('Reintegro', P.reintegro);
+    if ((R.pedrea || []).includes(n)) add('Pedrea', P.pedrea);
+    return out;
+  }
+  function money(n, euros, R) {
+    const it = items(n, R);
+    const gross = it.reduce((a, x) => a + x.per, 0) * euros;
+    const tax = 0.2 * Math.max(0, gross - 2000 * euros);
+    return { items: it.map(x => ({ label: x.label, amount: x.per * euros })), gross, tax, net: gross - tax };
+  }
+  return { pad, items, money, neighbours };
+})();
+</script>
+
+<script>
+(() => {
+  const KEY = 'loteria-navidad-2026', RKEY = 'loteria-navidad-2026-resultados';
+  const DRAW = new Date('2026-12-22T09:00:00+01:00');
+  const $ = id => document.getElementById(id);
+  const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
+  const mem = {};
+  const store = {
+    get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return mem[k] || null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { mem[k] = v; } }
+  };
+
+  let tickets = store.get(KEY) || [
+    { id: 1, n: '12345', e: 20 },
+    { id: 2, n: '26234', e: 10 }
+  ];
+  let saved = store.get(RKEY);               // { R, source, state }
+  let R = saved ? saved.R : null;
+  let source = saved ? saved.source : null;  // 'auto' | 'manual'
+  let state = saved ? saved.state : null;    // estado del sorteo según la API
+  let apiRaw = {};                           // lo que devuelve la API por número
+  let msg = '';
+
+  const save = () => store.set(KEY, tickets);
+  const saveR = () => store.set(RKEY, { R, source, state });
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function renderPrizes() {
+    const box = $('pz');
+    box.innerHTML = '';
+    if (!R) {
+      box.innerHTML = '<p class="note">Aún no ha salido ningún premio. Aparecerán aquí según los canten, de los grandes a la pedrea, y tus números saldrán marcados en verde.</p>';
+      return;
+    }
+    const nums = tickets.map(t => t.n);
+    const mine = new Set(nums);
+    const row = (title, sub, chips, empty) => {
+      const d = document.createElement('div'); d.className = 'row';
+      const h = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = title;
+      const sm = document.createElement('small'); sm.textContent = sub;
+      h.append(b, sm);
+      const box2 = document.createElement('div'); box2.className = 'nums' + (chips.length > 40 ? ' long' : '');
+      if (!chips.length) { const s = document.createElement('span'); s.className = 'wait'; s.textContent = empty || 'Aún no ha salido'; box2.appendChild(s); }
+      chips.forEach(c => { const s = document.createElement('span'); s.textContent = c.t; if (c.m) s.className = 'mine'; box2.appendChild(s); });
+      d.append(h, box2); box.appendChild(d);
+    };
+    const ex = arr => (arr || []).filter(Boolean).map(x => ({ t: x, m: mine.has(x) }));
+    row('El Gordo', '400.000 € al décimo', ex([R.g]));
+    row('2.º premio', '125.000 € al décimo', ex([R.s]));
+    row('3.er premio', '50.000 € al décimo', ex([R.t]));
+    row('4.º premios', '20.000 € al décimo', ex(R.c));
+    row('5.º premios', '6.000 € al décimo', ex(R.q));
+    if (!R.g) return;
+    const top = [R.g, R.s, R.t].filter(Boolean);
+    const apr = [];
+    [[R.g], [R.s], [R.t]].forEach(([x]) => { if (x) Loteria.neighbours(x).forEach(v => apr.push({ t: v, m: mine.has(v) })); });
+    row('Aproximaciones', 'Gordo 2.000 € · 2.º 1.250 € · 3.º 960 €', apr);
+    const cen = top.concat(R.c || []).map(x => ({ t: x.slice(0, 3) + '··', m: nums.some(n => n !== x && n.slice(0, 3) === x.slice(0, 3)) }));
+    row('Centenas', '100 € al décimo', cen);
+    const ter = top.map(x => ({ t: '···' + x.slice(3), m: nums.some(n => n !== x && n.slice(3) === x.slice(3)) }));
+    row('Terminaciones', '100 € al décimo', ter);
+    row('Reintegro', '20 € al décimo', [{ t: '····' + R.g[4], m: nums.some(n => n !== R.g && n[4] === R.g[4]) }]);
+    row('Pedrea', '1.000 € al décimo', ex(R.pedrea),
+      source === 'auto' ? 'La lista completa no está disponible aquí; solo se marcan tus números.' : 'Pega la lista en el panel de resultados a mano.');
+  }
+
+  function parseList(s) { return (String(s).match(/\d{1,5}/g) || []).map(Loteria.pad); }
+
+  function render() {
+    const list = $('list');
+    list.innerHTML = '';
+    let played = 0, gross = 0, net = 0;
+    if (!tickets.length) {
+      list.innerHTML = '<li class="empty">Aún no has añadido ningún número.</li>';
+    }
+    tickets.forEach((t, idx) => {
+      played += t.e;
+      const r = Loteria.money(t.n, t.e, R);
+      gross += r.gross; net += r.net;
+      const won = r.gross > 0;
+      const li = document.createElement('li');
+      li.className = 't' + (won ? ' won' : '');
+      const digits = t.n.split('').map(d => '<i>' + d + '</i>').join('');
+      let right;
+      if (!R) right = '<span class="pill">Pendiente</span>';
+      else if (won) right = '<strong>' + eur.format(r.net) + '</strong><span class="meta">' + (r.tax > 0 ? 'bruto ' + eur.format(r.gross) : 'a cobrar') + '</span>';
+      else right = '<span class="pill none">Sin premio</span>';
+      li.innerHTML =
+        '<div class="main"><div class="tk-head"><span>Lotería de Navidad</span><span>Boleto ' + (idx + 1) + '</span></div>' +
+        '<div class="digits" aria-label="Número ' + t.n + '">' + digits + '</div>' +
+        (t.o ? '<div class="obs"><b>Obs.</b>' + esc(t.o) + '</div>' : '') +
+        '<div class="meta">' + eur.format(t.e) + ' jugados <button class="rm" type="button" data-id="' + t.id + '">Quitar</button></div></div>' +
+        '<div class="stub prize' + (won ? ' win' : '') + '">' + right + '</div>';
+      if (won || apiRaw[t.n] !== undefined) {
+        const chips = document.createElement('div');
+        chips.className = 'chips';
+        r.items.forEach(x => { const s = document.createElement('span'); s.textContent = x.label + ': ' + eur.format(x.amount); chips.appendChild(s); });
+        if (apiRaw[t.n] !== undefined) { const s = document.createElement('span'); s.className = 'raw'; s.textContent = 'Consulta automática: ' + apiRaw[t.n]; chips.appendChild(s); }
+        li.querySelector('.main').appendChild(chips);
+      }
+      list.appendChild(li);
+    });
+    $('sPlayed').textContent = eur.format(played);
+    $('sGross').textContent = R ? eur.format(gross) : '—';
+    $('sNet').textContent = R ? eur.format(net) : '—';
+    $('status').innerHTML = statusText();
+    renderPrizes();
+  }
+
+  function statusText() {
+    const now = new Date();
+    let s;
+    if (!R) {
+      if (now < DRAW) {
+        const d = Math.ceil((DRAW - now) / 86400000);
+        s = '<span class="pill">Pendiente</span> Faltan ' + d + (d === 1 ? ' día' : ' días') + ' para el sorteo (22 de diciembre, 9:00). Ese día la página consultará los premios sola.';
+      } else s = '<span class="pill">Esperando resultados</span> El sorteo ya ha empezado o ha terminado, pero aún no tengo la lista de premios.';
+    } else {
+      const fin = { 2: 'lista provisional', 3: 'lista semioficial', 4: 'lista oficial' }[state];
+      const origen = source === 'manual' ? 'introducidos a mano' : 'consulta automática';
+      s = '<span class="pill win">Resultados cargados</span> ' + origen + (fin ? ', ' + fin : state === 1 ? ', sorteo en curso' : '') + '.';
+    }
+    return s + (msg ? '<br><span class="meta">' + msg + '</span>' : '');
+  }
+
+  // ---- Consulta automática (API pública de El País) ----
+  const API = 'https://api.elpais.com/ws/LoteriaNavidadPremiados?n=';
+  async function getJson(n) {
+    const r = await fetch(API + n, { cache: 'no-store' });
+    const t = await r.text();
+    return JSON.parse(t.slice(t.indexOf('{')));
+  }
+  const keyOf = (o, names) => { for (const k of Object.keys(o)) if (names.includes(k.toLowerCase())) return o[k]; };
+  const flat = v => v == null ? [] : Array.isArray(v) ? v.flatMap(flat) : typeof v === 'object' ? Object.values(v).flatMap(flat)
+    : (String(v).replace(/\D/g, '') ? [Loteria.pad(v)] : []);
+
+  async function autoCheck() {
+    msg = 'Consultando…'; render();
+    try {
+      const o = await getJson('resumen');
+      const g = flat(keyOf(o, ['primero', 'premio1', 'numero1', '1', 'gordo']))[0];
+      const s = flat(keyOf(o, ['segundo', 'premio2', 'numero2', '2']))[0];
+      const t = flat(keyOf(o, ['tercero', 'premio3', 'numero3', '3']))[0];
+      const c = flat(keyOf(o, ['cuarto', 'cuartos', 'premio4', 'numero4', '4']));
+      const q = flat(keyOf(o, ['quinto', 'quintos', 'premio5', 'numero5', '5']));
+      const st = Number(keyOf(o, ['status', 'estado']));
+      if (!g) { msg = 'Todavía no hay premios publicados.'; state = st || 0; render(); return; }
+      const pd = keyOf(o, ['pedrea']);
+      const prev = ((R && source === 'auto' && R.pedrea) ? R.pedrea : []).concat(Array.isArray(pd) ? flat(pd) : []);
+      R = { g, s, t, c, q, pedrea: prev }; source = 'auto'; state = st || 1;
+      // Pedrea: la API marca cada número premiado; si no lo explica ningún otro premio, es pedrea
+      apiRaw = {};
+      for (const tk of tickets) {
+        try {
+          const j = await getJson(tk.n);
+          const p = Number(j.premio);
+          apiRaw[tk.n] = p;
+          const base = Loteria.items(tk.n, R);
+          if (p > 0 && !base.length && !R.pedrea.includes(tk.n)) R.pedrea.push(tk.n);
+        } catch (e) { /* un número sin respuesta no bloquea el resto */ }
+      }
+      msg = ''; saveR(); render();
+    } catch (e) {
+      msg = 'No he podido consultar los resultados desde aquí. Introdúcelos a mano abajo.';
+      render();
+    }
+  }
+
+  // ---- Eventos ----
+  $('addForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const n = $('num').value.replace(/\D/g, ''), e = parseFloat($('eur').value.replace(',', '.'));
+    if (n.length !== 5) { $('err').textContent = 'El número debe tener 5 cifras, por ejemplo 12345.'; return; }
+    if (!(e > 0)) { $('err').textContent = 'Escribe los euros jugados, por ejemplo 20.'; return; }
+    $('err').textContent = '';
+    tickets.push({ id: Date.now(), n, e, o: $('obs').value.trim() });
+    save(); $('num').value = ''; $('eur').value = ''; $('obs').value = ''; $('num').focus(); render();
+  });
+  $('list').addEventListener('click', ev => {
+    const id = ev.target.getAttribute && ev.target.getAttribute('data-id');
+    if (!id) return;
+    tickets = tickets.filter(t => String(t.id) !== id); save(); render();
+  });
+  $('check').addEventListener('click', autoCheck);
+  $('applyManual').addEventListener('click', () => {
+    const g = parseList($('mG').value)[0];
+    if (!g) { msg = 'Falta el número del Gordo.'; render(); return; }
+    R = { g, s: parseList($('mS').value)[0], t: parseList($('mT').value)[0],
+          c: parseList($('mC').value), q: parseList($('mQ').value), pedrea: parseList($('mP').value) };
+    R.s = R.s || ''; R.t = R.t || '';
+    source = 'manual'; state = null; apiRaw = {}; msg = ''; saveR(); render();
+  });
+  $('clearManual').addEventListener('click', () => {
+    R = null; source = null; state = null; apiRaw = {}; msg = ''; saveR();
+    ['mG', 'mS', 'mT', 'mC', 'mQ', 'mP'].forEach(i => $(i).value = ''); render();
+  });
+
+  render();
+  // El día del sorteo la página consulta sola, cada 2 minutos mientras esté abierta
+  const live = () => { const n = new Date(); return n >= new Date(DRAW - 30 * 60000) && !(state === 4 && source === 'auto'); };
+  if (live()) autoCheck();
+  setInterval(() => { if (live()) autoCheck(); else render(); }, 120000);
+})();
+</script>
