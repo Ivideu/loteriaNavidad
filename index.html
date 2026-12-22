@@ -16,7 +16,7 @@ body{margin:0}
   --win:#0a7541; --win-bg:#ddf3e7; --wait:#8a5a00; --wait-bg:#fcefcf; --err:#b00020;
   --font-display:"Space Grotesk",system-ui,sans-serif; --font-body:"Inter",system-ui,sans-serif;
 }
-@media (prefers-color-scheme: light){:root:not([data-theme="light"]){
+@media (prefers-color-scheme: dark) and (hover: hover){:root:not([data-theme="light"]){
   --bg:#0b1226; --surface:#131c36; --ink:#e9edf8; --muted:#93a0c2; --line:#26325a;
   --cell:#1c2748; --accent:#ff4d66; --accent-ink:#10131f;
   --win:#5fdc9b; --win-bg:#10382a; --wait:#f2c25a; --wait-bg:#3a2d0d; --err:#ff8a9b; color-scheme:light}}
@@ -108,6 +108,11 @@ details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
 .note{font-size:.82rem;color:var(--muted);margin:0}
 .empty{text-align:center;color:var(--muted);padding:18px}
+.all{margin-top:4px;border-top:1px solid var(--line);padding-top:12px;min-width:0}
+.all h3{font-family:var(--font-display);font-size:.92rem;margin:10px 0 6px}
+.all .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px;max-height:260px;overflow:auto;font-variant-numeric:tabular-nums;font-size:.9rem;text-align:center}
+.all .grid span{background:var(--cell);border-radius:5px;padding:1px 0}
+.all .grid span.mine{background:var(--win);color:var(--surface);font-weight:700}
 @media (max-width:520px){
   form.add{grid-template-columns:1fr 1fr}
   .pz .row{grid-template-columns:1fr}
@@ -146,7 +151,7 @@ li.t{border-radius:10px}
   radial-gradient(60% 40% at 90% 0%,rgba(226,184,84,.30),transparent 70%),
   radial-gradient(50% 40% at 0% 100%,rgba(200,16,46,.10),transparent 70%),
   linear-gradient(165deg,#fcf4e0 0%,#f8e9e7 40%,#e8eff1 75%,#e2ebf6 100%)}
-@media (prefers-color-scheme: light){:root:not([data-theme="light"]){--bgart:
+@media (prefers-color-scheme: dark) and (hover: hover){:root:not([data-theme="light"]){--bgart:
   radial-gradient(circle at 12% 8%,rgba(255,255,255,.35) 0 1.5px,transparent 2.5px) 0 0/90px 90px,
   radial-gradient(circle at 60% 55%,rgba(255,255,255,.22) 0 1px,transparent 2px) 0 0/140px 140px,
   radial-gradient(60% 40% at 90% 0%,rgba(242,194,90,.14),transparent 70%),
@@ -321,6 +326,8 @@ const Loteria = (() => {
   let state = saved ? saved.state : null;    // estado del sorteo según la API
   let apiRaw = {};                           // lo que devuelve la API por número
   let msg = '';
+  let lista = null;                          // todos los premiados: { numero: euros al décimo }
+  let listaHtml = '', listaClave = '';
   let busy = false, again = false, lastCheck = null;
   let rev = 0;                               // sube cada vez que se cambian los resultados a mano
   let filtro = [];                           // términos del buscador (números o texto de la observación)
@@ -372,6 +379,7 @@ const Loteria = (() => {
     row('3.er premio', '50.000 € al décimo', ex([R.t]));
     row('4.º premios', '20.000 € al décimo', ex(R.c));
     row('5.º premios', '6.000 € al décimo', ex(R.q));
+    if (source === 'auto' && lista) renderLista(box, mine);
     if (!R.g) return;
     const top = [R.g, R.s, R.t].filter(Boolean);
     const apr = [];
@@ -382,8 +390,31 @@ const Loteria = (() => {
     const ter = top.map(x => ({ t: '···' + x.slice(3), m: nums.some(n => n !== x && n.slice(3) === x.slice(3)) }));
     row('Terminaciones', 'Gordo 120 € (con reintegro) · 2.º y 3.º 100 € al décimo', ter);
     row('Reintegro', '20 € al décimo', [{ t: '····' + R.g[4], m: nums.some(n => n !== R.g && n[4] === R.g[4]) }]);
-    row('Pedrea', '100 € al décimo', ex(R.pedrea),
-      source === 'auto' ? 'La lista completa no está disponible aquí; solo se marcan tus números.' : 'Pega la lista en el panel de resultados a mano.');
+    if (!(source === 'auto' && lista)) row('Pedrea', '100 € al décimo', ex(R.pedrea),
+      source === 'auto' ? 'Cargando la lista…' : 'Pega la lista en el panel de resultados a mano.');
+  }
+
+  // Todos los números premiados, agrupados por lo que paga cada décimo
+  function renderLista(box, mine) {
+    const clave = listaClave + '|' + [...mine].join(',');
+    if (listaHtml.clave !== clave) {
+      const grupos = new Map();
+      Object.keys(lista).sort().forEach(n => {
+        if (!grupos.has(lista[n])) grupos.set(lista[n], []);
+        grupos.get(lista[n]).push(n);
+      });
+      let h = '<b>Todos los números premiados (' + Object.keys(lista).length.toLocaleString('es-ES') + ')</b>';
+      [...grupos.keys()].sort((x, y) => y - x).forEach(v => {
+        const g = grupos.get(v);
+        h += '<h3>' + eur.format(v) + ' al décimo · ' + g.length.toLocaleString('es-ES') + (g.length === 1 ? ' número' : ' números') + '</h3><div class="grid">' +
+          g.map(n => '<span' + (mine.has(n) ? ' class="mine"' : '') + '>' + n + '</span>').join('') + '</div>';
+      });
+      listaHtml = { clave, h };
+    }
+    const d = document.createElement('div');
+    d.className = 'all';
+    d.innerHTML = listaHtml.h;
+    box.appendChild(d);
   }
 
   function parseList(s) { return (String(s).match(/\d{1,5}/g) || []).map(Loteria.pad); }
@@ -412,7 +443,7 @@ const Loteria = (() => {
       let right;
       if (!R) right = '<span class="pill">Pendiente</span>';
       else if (won) right = '<strong>' + eur.format(r.net) + '</strong><span class="meta">' + (r.tax > 0 ? 'bruto ' + eur.format(r.gross) : 'a cobrar') + '</span>';
-      else right = '<span class="pill none">Sin premio</span>';
+      else right = '<span class="pill none">' + (state === 1 ? 'Sin premio aún' : 'Sin premio') + '</span>';
       li.innerHTML =
         '<div class="tk-img' + (won ? ' won' : '') + (SOBREESCRIBIR ? '' : ' nover') + '">' +
           '<img class="bg" alt="Décimo de Lotería Nacional de Navidad" src="' + IMG + '">' +
@@ -433,7 +464,7 @@ const Loteria = (() => {
         const chips = document.createElement('div');
         chips.className = 'chips';
         r.items.forEach(x => { const s = document.createElement('span'); s.textContent = x.label + ': ' + eur.format(x.amount); chips.appendChild(s); });
-        if (apiRaw[t.n] !== undefined) { const s = document.createElement('span'); s.className = 'raw'; s.textContent = 'Consulta automática: ' + eur.format(apiRaw[t.n]); chips.appendChild(s); }
+        if (apiRaw[t.n] !== undefined) { const s = document.createElement('span'); s.className = 'raw'; s.textContent = 'Lista: ' + eur.format(apiRaw[t.n]) + ' al décimo'; chips.appendChild(s); }
         li.appendChild(chips);
       }
       list.appendChild(li);
@@ -485,34 +516,22 @@ const Loteria = (() => {
     return s + (msg ? '<br><span class="meta">' + esc(msg) + '</span>' : '');
   }
 
-  // ---- Consulta automática (API pública de El País) ----
-  const API = 'https://api.elpais.com/ws/LoteriaNavidadPremiados?';
-  const lower = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.toLowerCase(), v]));
-  function parseLoose(t) {
-    const i = t.indexOf('{'), j = t.lastIndexOf('}');
-    if (i < 0 || j < i) throw new Error('sin datos');
-    const s = t.slice(i, j + 1);
-    try { return JSON.parse(s); }
-    catch (e) { return JSON.parse(s.replace(/'/g, '"').replace(/,\s*([}\]])/g, '$1')); }
-  }
-  // Plan B si el navegador bloquea el fetch por CORS: la API responde "variable={...}", que se lee con <script>
-  function viaScript(q) {
-    return new Promise((ok, ko) => {
-      const names = ['premios', 'busqueda', 'info'];
-      names.forEach(k => { window[k] = undefined; });
-      const s = document.createElement('script');
-      s.src = API + q + '&_=' + Date.now();
-      s.onload = () => { const v = names.map(k => window[k]).find(Boolean); s.remove(); v ? ok(v) : ko(new Error('vacío')); };
-      s.onerror = () => { s.remove(); ko(new Error('red')); };
-      document.head.appendChild(s);
-    });
-  }
-  async function getJson(q) {
-    try {
-      const r = await fetch(API + q, { cache: 'no-store' });
-      if (!r.ok) throw new Error('http');
-      return lower(parseLoose(await r.text()));
-    } catch (e) { return lower(await viaScript(q)); }
+  // ---- Consulta automática (datos de RTVE publicados en github.com/pclemente/NumerosLoteriaNavidad) ----
+  const FUENTES = ['https://api-loteria.pabloclementeperez.com/output/',
+                   'https://raw.githubusercontent.com/pclemente/NumerosLoteriaNavidad/main/output/'];
+  async function getDatos() {
+    let ultimo;
+    for (const base of FUENTES) {
+      try {
+        const [res, num] = await Promise.all(['LoteriaNavidadResumen.json', 'LoteriaNavidad.json'].map(async f => {
+          const r = await fetch(base + f + '?_=' + Math.floor(Date.now() / 20000), { cache: 'no-store' });
+          if (!r.ok) throw new Error('http ' + r.status);
+          return r.json();
+        }));
+        return { res, num };
+      } catch (e) { ultimo = e; }
+    }
+    throw ultimo;
   }
 
   async function autoCheck() {
@@ -528,35 +547,32 @@ const Loteria = (() => {
     const myRev = rev;
     if (!R) { msg = 'Consultando…'; render(); }
     try {
-      const o = await getJson('n=resumen');
-      const st = Number(o.status) || 0;
+      const { res: o, num } = await getDatos();
+      if (myRev !== rev) return;   // mientras tanto se han puesto o borrado resultados a mano
+      lastCheck = new Date();
+      // El listado viene en euros por serie (10 décimos) y sin ceros a la izquierda
+      const nuevaLista = {};
+      if (Number(num.year) === 2026) Object.entries(num).forEach(([k, v]) => {
+        if (/^\d{1,5}$/.test(k) && Number(v) > 0) nuevaLista[Loteria.pad(k)] = Number(v) / 10;
+      });
       const get = i => { const v = o['numero' + i]; return (v === '' || v == null || !(Number(v) >= 0)) ? '' : Loteria.pad(v); };
-      const g = get(1);
-      if (!g && st === 0) { lastCheck = new Date(); msg = 'El sorteo aún no ha empezado.'; render(); return; }
-      if (!('numero1' in o)) { console.warn('Respuesta inesperada de la API', o); throw new Error('formato'); }
-      if (!g) { lastCheck = new Date(); msg = 'Todavía no hay premios publicados.'; state = st; render(); return; }
-      const s2 = get(2), t = get(3);
-      const c = [4, 5].map(get).filter(Boolean), q = [6, 7, 8, 9, 10, 11, 12, 13].map(get).filter(Boolean);
-      const nueva = { g, s: s2, t, c, q, pedrea: [] };
-      // Pedrea y comprobación cruzada: la API dice cuánto paga cada número. Si paga algo que
-      // los demás premios no explican, es pedrea (100 € por décimo). Se hace con todos los números.
-      const mios = tickets.slice(), nuevoRaw = {}, dif = [];
-      for (const tk of mios) {
-        try {
-          const j = await getJson('n=' + tk.n);
-          const p = Number(j.premio);
-          if (!(p >= 0)) continue;
-          nuevoRaw[tk.n] = p;
-          const exp = Loteria.items(tk.n, nueva).reduce((a, x) => a + x.per, 0) * 20;
-          if ((exp === 0 && p > 0) || p - exp >= 99) {
-            if (!nueva.pedrea.includes(tk.n)) nueva.pedrea.push(tk.n);
-            if (exp > 0 && Math.abs(p - exp - 100) > 1) dif.push(tk.n);
-          } else if (Math.abs(p - exp) > 1) dif.push(tk.n);
-        } catch (e) { /* un número sin respuesta no bloquea el resto */ }
+      if (Number(o.year) !== 2026 || (!Object.keys(nuevaLista).length && !get(1) && !Number(o.status))) {
+        msg = 'Todavía no hay premios publicados.'; render(); return;
       }
-      if (myRev !== rev) return;   // mientras tanto se han puesto o borrado resultados a mano: se descarta esta consulta
-      R = nueva; source = 'auto'; state = st || 1; apiRaw = nuevoRaw; lastCheck = new Date();
-      msg = dif.length ? 'Aviso: la consulta automática no coincide con el cálculo en ' + [...new Set(dif)].join(', ') + '. Fíate de la lista oficial.' : '';
+      const nueva = { g: get(1), s: get(2), t: get(3),
+        c: [4, 5].map(get).filter(Boolean), q: [6, 7, 8, 9, 10, 11, 12, 13].map(get).filter(Boolean), pedrea: [] };
+      // Pedrea: lo que paga la lista y no explican los demás premios
+      const dif = [], mios = new Set(tickets.map(t => t.n));
+      Object.entries(nuevaLista).forEach(([n, p]) => {
+        const exp = Loteria.items(n, nueva).reduce((a, x) => a + x.per, 0) * 20;
+        const pedrea = (exp === 0 && p > 0) || p - exp >= 99;
+        if (pedrea) nueva.pedrea.push(n);
+        if (mios.has(n) && Math.abs(p - exp - (pedrea ? 100 : 0)) > 1) dif.push(n);
+      });
+      lista = nuevaLista; listaClave = Object.entries(lista).join(';');
+      apiRaw = {}; mios.forEach(n => { if (lista[n] !== undefined) apiRaw[n] = lista[n]; });
+      R = nueva; source = 'auto'; state = Number(o.status) || 1;
+      msg = dif.length ? 'Aviso: la lista no coincide todavía con el cálculo en ' + dif.join(', ') + '. Comprueba la lista oficial.' : '';
       saveR(); render();
     } catch (e) {
       if (myRev !== rev) return;
@@ -620,10 +636,10 @@ const Loteria = (() => {
 
   render();
   // Al entrar se comprueba siempre: la web muestra al momento lo último que sabe y lo actualiza.
-  // Si el sorteo está en marcha (o la lista aún no es la oficial), sigue consultando cada minuto.
+  // Si el sorteo está en marcha (o la lista aún no es la oficial), sigue consultando cada 20 segundos.
   autoCheck();
   const enCurso = () => new Date() >= new Date(DRAW - 30 * 60000) && !(state === 4 && source === 'auto');
-  setInterval(() => { if (enCurso()) autoCheck(); else render(); }, 60000);
+  setInterval(() => { if (enCurso()) autoCheck(); else render(); }, 20000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && (!lastCheck || new Date() - lastCheck > 20000)) autoCheck();
   });
@@ -703,4 +719,4 @@ const Loteria = (() => {
 })();
 </script>
 </body>
-</html>
+</html>
