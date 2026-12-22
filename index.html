@@ -108,6 +108,9 @@ details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
 .note{font-size:.82rem;color:var(--muted);margin:0}
 .empty{text-align:center;color:var(--muted);padding:18px}
+.ver{display:flex;gap:8px;margin-top:8px}
+.ver button{flex:1}
+.ver button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .all{margin-top:4px;border-top:1px solid var(--line);padding-top:12px;min-width:0}
 .all h3{font-family:var(--font-display);font-size:.92rem;margin:10px 0 6px}
 .all .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px;max-height:260px;overflow:auto;font-variant-numeric:tabular-nums;font-size:.9rem;text-align:center}
@@ -191,6 +194,10 @@ ul.list.uno{grid-template-columns:minmax(0,360px);justify-content:center}
     <div class="filrow">
       <input id="fil" type="search" placeholder="Ej. 12345 23456 345 abuela" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button id="filClear" type="button" hidden>Ver todos</button>
+    </div>
+    <div class="ver" role="group" aria-label="Qué décimos mostrar">
+      <button id="verTodos" type="button" aria-pressed="true">Todos</button>
+      <button id="verPrem" type="button" aria-pressed="false">Premiados</button>
     </div>
     <p class="note" id="filMsg" style="margin-top:6px" aria-live="polite"></p>
     <div id="filRes" class="nums"></div>
@@ -331,6 +338,7 @@ const Loteria = (() => {
   let busy = false, again = false, lastCheck = null;
   let rev = 0;                               // sube cada vez que se cambian los resultados a mano
   let filtro = [];                           // términos del buscador (números o texto de la observación)
+  let soloPrem = false;                      // botón «Premiados»
   const sigOf = a => a.map(t => t.n).sort().join(',');
   let lastSig = sigOf(tickets);
 
@@ -429,6 +437,7 @@ const Loteria = (() => {
     if (!tickets.length) {
       list.innerHTML = '<li class="empty">Aún no has añadido ningún número.</li>';
     }
+    let vistos = 0;
     tickets.forEach(t => {
       if (!matches(t)) return;   // lo que no coincide con el buscador se oculta y no cuenta en el resumen
       shown++;
@@ -436,6 +445,8 @@ const Loteria = (() => {
       const r = Loteria.money(t.n, t.e, R);
       gross += r.gross; net += r.net;
       const won = r.gross > 0;
+      if (soloPrem && !won) return;   // solo se ocultan de la lista; el resumen los sigue contando
+      vistos++;
       const li = document.createElement('li');
       li.className = 't' + (won ? ' won' : '');
       const cells = t.n.split('').map(d => '<span>' + d + '</span>').join('');
@@ -470,7 +481,13 @@ const Loteria = (() => {
       list.appendChild(li);
     });
     if (tickets.length && filtrando && !shown) list.innerHTML = '<li class="empty">Ningún número de tu lista coincide con la búsqueda.</li>';
-    list.className = 'list' + (filtrando && shown === 1 ? ' uno' : '');
+    if (soloPrem && shown && !vistos) list.innerHTML = '<li class="empty">' + (filtrando ? 'Ninguno de los números buscados tiene premio por ahora.' : 'Ninguno de tus números tiene premio por ahora.') + '</li>';
+    list.className = 'list' + ((filtrando || soloPrem) && vistos === 1 ? ' uno' : '');
+    const nPrem = tickets.filter(t => matches(t) && Loteria.money(t.n, t.e, R).gross > 0).length;
+    $('verTodos').textContent = 'Todos (' + shown + ')';
+    $('verPrem').textContent = 'Premiados (' + nPrem + ')';
+    $('verTodos').setAttribute('aria-pressed', String(!soloPrem));
+    $('verPrem').setAttribute('aria-pressed', String(soloPrem));
 
     // Mensaje y etiquetas del buscador: una por término, verde si está en tu lista y rojo si no
     $('filMsg').textContent = filtrando ? 'Mostrando ' + shown + ' de ' + tickets.length + (tickets.length === 1 ? ' número.' : ' números.') : '';
@@ -611,6 +628,8 @@ const Loteria = (() => {
     else { tickets = tickets.filter(t => String(t.id) !== id); save(); render(); ticketsChanged(); }
   });
   $('check').addEventListener('click', autoCheck);
+  $('verTodos').addEventListener('click', () => { soloPrem = false; render(); });
+  $('verPrem').addEventListener('click', () => { soloPrem = true; render(); });
   $('fil').addEventListener('input', ev => { filtro = parseFiltro(ev.target.value); render(); });
   $('filClear').addEventListener('click', () => { $('fil').value = ''; filtro = []; render(); $('fil').focus(); });
   $('applyManual').addEventListener('click', () => {
