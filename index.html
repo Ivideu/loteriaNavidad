@@ -536,7 +536,7 @@ const Loteria = (() => {
   // ---- Consulta automática (datos de RTVE publicados en github.com/pclemente/NumerosLoteriaNavidad) ----
   const FUENTES = ['https://api-loteria.pabloclementeperez.com/output/',
                    'https://raw.githubusercontent.com/pclemente/NumerosLoteriaNavidad/main/output/'];
-  async function getDatos() {
+  async function getExterna() {
     let ultimo;
     for (const base of FUENTES) {
       try {
@@ -549,6 +549,30 @@ const Loteria = (() => {
       } catch (e) { ultimo = e; }
     }
     throw ultimo;
+  }
+
+  // Fuente propia: el robot de .github/workflows/directo.yml guarda los datos en la rama «datos».
+  // La API de GitHub admite 60 consultas por hora y conexión, así que se pide como mucho cada 65 s.
+  const PROPIA = 'https://api.github.com/repos/Ivideu/loteriaNavidad/contents/directo.json?ref=datos';
+  let propia = null, propiaHora = 0;
+  async function getPropia() {
+    if (Date.now() - propiaHora >= 65000) {
+      propiaHora = Date.now();
+      try {
+        const r = await fetch(PROPIA, { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-cache' });
+        if (r.ok) propia = await r.json();
+      } catch (e) { /* se queda con lo último leído */ }
+    }
+    return propia;
+  }
+  // Se usa la fuente que vaya más adelantada
+  const avance = d => !d || Number(d.num.year) !== 2026 ? -1
+    : Object.keys(d.num).length * 100 + Object.entries(d.res).filter(([k, v]) => /^numero/.test(k) && v >= 0).length;
+  async function getDatos() {
+    const [a, b] = await Promise.all([getPropia(), getExterna().catch(() => null)]);
+    const mejor = avance(a) >= avance(b) ? a : b;
+    if (!mejor) throw new Error('sin datos');
+    return mejor;
   }
 
   async function autoCheck() {

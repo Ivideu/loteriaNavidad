@@ -1,0 +1,58 @@
+name: Resultados en directo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/directo.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: directo
+  cancel-in-progress: true
+
+jobs:
+  directo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      # Lector de RTVE de un tercero, fijado a una versión revisada
+      - uses: actions/checkout@v4
+        with:
+          repository: pclemente/NumerosLoteriaNavidad
+          ref: ff67cfb276825156b24ea84722311fd4ec1703a4
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Leer RTVE cada minuto y guardar en la rama "datos"
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          GH_TOKEN="$TOKEN" gh api "repos/$REPO/git/refs" -f ref=refs/heads/datos -f sha="$GITHUB_SHA" >/dev/null 2>&1 || true
+          anterior=""
+          # Hasta las 15:00 de Madrid del 22 de diciembre
+          while [ "$(date -u +%Y%m%d%H)" -lt 2026122214 ]; do
+            inicio=$(date +%s)
+            rm -rf /tmp/c
+            # El lector no recibe el token
+            if env -u TOKEN timeout 150 python lottery_pipeline.py stage navidad --destination /tmp/c; then
+              jq -c -n --slurpfile r /tmp/c/LoteriaNavidadResumen.json --slurpfile n /tmp/c/LoteriaNavidad.json \
+                '{res: $r[0], num: $n[0]}' > /tmp/directo.json
+              actual=$(jq -cS 'del(.res.timestamp)' /tmp/directo.json | sha256sum)
+              if [ "$actual" != "$anterior" ]; then
+                sha=$(GH_TOKEN="$TOKEN" gh api "repos/$REPO/contents/directo.json?ref=datos" --jq .sha 2>/dev/null) || sha=""
+                base64 -w0 /tmp/directo.json > /tmp/b64
+                jq -n --rawfile c /tmp/b64 --arg s "$sha" \
+                  '{message: "Resultados en directo", branch: "datos", content: $c} + (if $s == "" then {} else {sha: $s} end)' > /tmp/body.json
+                GH_TOKEN="$TOKEN" gh api -X PUT "repos/$REPO/contents/directo.json" --input /tmp/body.json >/dev/null && anterior="$actual"
+              fi
+              [ "$(jq .res.status /tmp/directo.json)" -ge 2 ] && break
+            fi
+            espera=$((60 - $(date +%s) + inicio))
+            [ "$espera" -gt 0 ] && sleep "$espera"
+          done
