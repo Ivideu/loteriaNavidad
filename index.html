@@ -111,6 +111,23 @@ details summary{cursor:pointer;font-weight:600;font-family:var(--font-display)}
 .ver{display:flex;gap:8px;margin-top:8px}
 .ver button{flex:1}
 .ver button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+dialog.fiesta{border:0;padding:0;border-radius:22px;width:min(92vw,400px);max-height:86vh;overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 24px 60px rgba(8,14,34,.45)}
+dialog.fiesta::backdrop{background:rgba(8,14,34,.6);backdrop-filter:blur(4px)}
+.fiesta .cab{background:linear-gradient(135deg,#c8102e,#8d0b22 55%,#c9932b);color:#fff;text-align:center;padding:22px 16px 18px}
+.fiesta .cab h2{font-size:1.6rem}
+.fiesta .cab .total{display:block;font-family:var(--font-display);font-weight:700;font-size:2.4rem;font-variant-numeric:tabular-nums;margin-top:6px;overflow-wrap:anywhere}
+.fiesta .cuerpo{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.fiesta .premio{border:1px solid var(--win);background:var(--win-bg);border-radius:14px;padding:10px 12px;text-align:center}
+.fiesta .premio b{display:block;font-family:var(--font-display);font-size:2rem;letter-spacing:.14em;font-variant-numeric:tabular-nums}
+.fiesta .premio strong{display:block;color:var(--win);font-size:1.3rem;font-family:var(--font-display)}
+.fiesta .premio small{display:block;color:var(--muted);font-size:.78rem}
+canvas.confeti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+  dialog.fiesta[open]{animation:entra .5s cubic-bezier(.2,1.4,.4,1)}
+  .fiesta .premio{animation:sube .5s both}
+}
+@keyframes entra{from{transform:scale(.6) translateY(40px);opacity:0}}
+@keyframes sube{from{transform:translateY(14px);opacity:0}}
 .all{margin-top:4px;border-top:1px solid var(--line);padding-top:12px;min-width:0}
 .all h3{font-family:var(--font-display);font-size:.92rem;margin:10px 0 6px}
 .all .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px;max-height:260px;overflow:auto;font-variant-numeric:tabular-nums;font-size:.9rem;text-align:center}
@@ -266,6 +283,13 @@ ul.list.uno{grid-template-columns:minmax(0,360px);justify-content:center}
 
   <p class="note hf">Importes por euro jugado según el reparto oficial: un décimo cuesta 20 €. Los premios son acumulables. Hacienda retiene el 20 % de lo que pasa de 40.000 € por décimo; el neto es una estimación. <span id="saveNote">Los números se guardan solo en este navegador.</span> Los premios de 2.000 € o más por décimo se cobran en BBVA o CaixaBank, con el décimo, hasta el 22 de marzo de 2027. La única lista válida es la oficial.</p>
 </main>
+
+<dialog class="fiesta" id="fiesta" aria-labelledby="fTit">
+  <div class="cab"><h2 id="fTit">¡Te ha tocado! 🎉</h2><span class="total" id="fTotal"></span><span id="fSub"></span></div>
+  <div class="cuerpo"><div id="fLista" class="cuerpo" style="padding:0"></div>
+    <p class="note" id="fNota"></p>
+    <button id="fCerrar" class="primary" type="button">Cerrar</button></div>
+</dialog>
 
 <script id="core">
 const Loteria = (() => {
@@ -514,7 +538,71 @@ const Loteria = (() => {
     $('cProfit').className = R && net - played > 0 ? 'main' : '';
     $('status').innerHTML = statusText();
     renderPrizes();
+    celebrar();
   }
+
+  // ---- Ventana de premio con confeti ----
+  const VKEY = 'loteria-navidad-2026-celebrado';
+  let animacion = 0;
+  // Se abre solo cuando hay un premio nuevo o sube el de algún número
+  function celebrar() {
+    if (!R) return;
+    const ganan = tickets.map(t => ({ t, r: Loteria.money(t.n, t.e, R) })).filter(x => x.r.gross > 0);
+    const visto = store.get(VKEY) || {};
+    if (!ganan.some(x => x.r.gross > (visto[x.t.id] || 0))) return;
+    ganan.forEach(x => { visto[x.t.id] = x.r.gross; });
+    store.set(VKEY, visto);
+    abrirFiesta(ganan, false);
+  }
+  function abrirFiesta(ganan, prueba) {
+    const neto = ganan.reduce((a, x) => a + x.r.net, 0);
+    const jugado = ganan.reduce((a, x) => a + x.t.e, 0);
+    $('fTotal').textContent = eur.format(neto);
+    $('fSub').textContent = 'a cobrar, con ' + eur.format(jugado) + ' jugados en ' + (ganan.length === 1 ? 'este número' : 'estos ' + ganan.length + ' números');
+    $('fLista').innerHTML = ganan.sort((a, b) => b.r.net - a.r.net).map((x, i) =>
+      '<div class="premio" style="animation-delay:' + Math.min(i * .12, 1) + 's"><b>' + x.t.n + '</b><strong>' + eur.format(x.r.net) + '</strong>' +
+      '<small>' + x.r.items.map(it => esc(it.label)).join(' + ') + ' · jugaste ' + eur.format(x.t.e) +
+      (x.r.tax > 0 ? ' · bruto ' + eur.format(x.r.gross) : '') + (x.t.o ? ' · ' + esc(x.t.o) : '') + '</small></div>').join('');
+    $('fNota').textContent = prueba ? 'Esto es una prueba con un número inventado.' : 'Comprueba la lista oficial antes de cobrar.';
+    const d = $('fiesta');
+    if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+    confeti(d);
+  }
+  function confeti(d) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    cancelAnimationFrame(animacion);
+    d.querySelectorAll('canvas').forEach(c => c.remove());
+    const c = document.createElement('canvas'); c.className = 'confeti'; c.setAttribute('aria-hidden', 'true');
+    d.appendChild(c);   // dentro del diálogo para que se vea por encima
+    // La animación de entrada usa transform; el lienzo se crea al acabar para cubrir toda la pantalla
+    c.hidden = true;
+    setTimeout(() => {
+      if (!c.isConnected) return;
+      c.hidden = false;
+      const W = c.width = innerWidth, H = c.height = innerHeight, g = c.getContext('2d');
+      const col = ['#c8102e', '#f2c25a', '#2fbf71', '#3b82f6', '#ff6fb1', '#ffffff'];
+      const p = Array.from({ length: 220 }, (_, i) => {
+        const izq = i % 2 === 0;   // dos cañones, uno en cada esquina inferior
+        return { x: izq ? 0 : W, y: H, vx: (izq ? 1 : -1) * (2 + Math.random() * W / 55), vy: -(H / 75 + Math.random() * H / 45),
+          w: 6 + Math.random() * 6, h: 4 + Math.random() * 5, a: Math.random() * 6, va: (Math.random() - .5) * .35, c: col[i % col.length] };
+      });
+      const t0 = performance.now();
+      let antes = t0;
+      const paso = ahora => {
+        const k = Math.min(3, (ahora - antes) / 16.7); antes = ahora;
+        g.clearRect(0, 0, W, H);
+        p.forEach(q => {
+          q.vx *= Math.pow(.98, k); q.vy = Math.min(q.vy + .35 * k, 3.5); q.x += (q.vx + Math.sin(q.a)) * k; q.y += q.vy * k; q.a += q.va * k;
+          if (q.y > H + 20 && ahora - t0 < 4000) { q.y = -10; q.x = Math.random() * W; }   // sigue lloviendo unos segundos
+          g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.scale(1, Math.abs(Math.cos(q.a * 2)) + .2);
+          g.fillStyle = q.c; g.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); g.restore();
+        });
+        if (ahora - t0 < 7000 && d.open) animacion = requestAnimationFrame(paso); else c.remove();
+      };
+      animacion = requestAnimationFrame(paso);
+    }, 520);
+  }
+  $('fCerrar').addEventListener('click', () => { const d = $('fiesta'); if (d.close) d.close(); else d.removeAttribute('open'); });
 
   function statusText() {
     const now = new Date();
@@ -678,6 +766,8 @@ const Loteria = (() => {
   });
 
   render();
+  // Para ver la ventana sin que haya tocado nada: añadir ?confeti al final de la dirección
+  if (/[?&]confeti\b/.test(location.search)) abrirFiesta([{ t: { n: '12345', e: 20 }, r: { gross: 6000, net: 6000, tax: 0, items: [{ label: '5.º premio' }] } }], true);
   // Al entrar se comprueba siempre: la web muestra al momento lo último que sabe y lo actualiza.
   // Si el sorteo está en marcha (o la lista aún no es la oficial), sigue consultando cada 20 segundos.
   autoCheck();
